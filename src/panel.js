@@ -14,6 +14,7 @@ const LEGEND = [
   { color: '#c0392b', label: 'Available: Lower & Upper' },
   { color: '#2a4d9b', label: 'Available: Middle' },
   { color: '#d4a017', label: 'Available: VIP Box' },
+  { color: '#7b4a2e', label: 'Available: Skybox (leather)' }, // NEW
   { color: '#4a4a4a', label: 'Taken' },
   { color: '#2ecc71', label: 'Your seat' },
 ];
@@ -23,14 +24,25 @@ function money(amount) {
   return `${CURRENCY} ${amount.toLocaleString()}`;
 }
 
-// NEW: which gate to use - stand letter + tier number (e.g. "N3" = North, Upper)
+// Which gate to use - stand letter + tier number (e.g. "N3" = North, Upper)
 function gateFor(info) {
+  if (info.gate) return info.gate; // NEW: skyboxes have their own gate
   if (info.stand === 'VIP Box') return 'VIP';
   const tierNumber = { Lower: 1, Middle: 2, Upper: 3 }[info.tier];
   return info.stand[0] + tierNumber;
 }
 
-// NEW: the ticket card (preview picture is optional)
+// NEW: the small line above the title ("West Stand · Upper tier" or "VIP · Level 2")
+function placeOf(info) {
+  return info.isSkybox ? 'VIP · Level 2' : `${info.stand} · ${info.tier} tier`;
+}
+
+// NEW: the big title ("Block 313" or "Skybox 12")
+function titleOf(info) {
+  return info.isSkybox ? `Skybox ${info.number}` : `Block ${info.number}`;
+}
+
+// The ticket card (preview picture is optional)
 function ticketHTML(info, seat, preview) {
   const picture = preview
     ? `<img class="ticket-view" src="${preview}" alt="View from Row ${seat.row}, Seat ${seat.seat}">`
@@ -40,8 +52,8 @@ function ticketHTML(info, seat, preview) {
     <div class="ticket">
       ${picture}
       <div class="ticket-main">
-        <div class="ticket-label">${info.stand} · ${info.tier} tier</div>
-        <div class="ticket-block">Block ${info.number}</div>
+        <div class="ticket-label">${placeOf(info)}</div>
+        <div class="ticket-block">${titleOf(info)}</div>
 
         <div class="ticket-grid">
           <div><div class="ticket-key">Row</div><div class="ticket-value">${seat.row}</div></div>
@@ -106,23 +118,29 @@ export function createPanel() {
       render(`
         <div class="panel-step">Step 1 of 3</div>
         <div class="panel-heading">Pick a block</div>
-        <div class="panel-sub">Click any coloured block in the stadium to see its seats and prices.</div>
+        <div class="panel-sub">Click any coloured block, or a glass VIP skybox, to see its seats and prices.</div>
       `);
     },
 
-    // A block (section) is chosen
+    // A block (section) or skybox is chosen
     showSection(info) {
+      const heading = info.isSkybox ? titleOf(info) : info.stand;
+      const details = info.isSkybox
+        ? `${placeOf(info)} · Gate ${gateFor(info)}`
+        : `${info.tier} tier · Block ${info.number} · Gate ${gateFor(info)}`;
+      const hint = info.isSkybox ? 'Now tap a leather armchair to choose it.' : 'Now tap a seat to choose it.';
+
       render(`
         <div class="panel-step">Step 2 of 3</div>
-        <div class="panel-heading">${info.stand}</div>
-        <div class="panel-sub">${info.tier} tier · Block ${info.number} · Gate ${gateFor(info)}</div>
+        <div class="panel-heading">${heading}</div>
+        <div class="panel-sub">${details}</div>
         <div class="panel-sub">● ${info.availableSeats} of ${info.totalSeats} seats left</div>
         <div class="panel-price">${money(info.price)}</div>
-        <div class="panel-hint">Now tap a seat to choose it.</div>
+        <div class="panel-hint">${hint}</div>
       `);
     },
 
-    // CHANGED: an available seat is chosen - show it as a ticket with a view preview
+    // An available seat is chosen - show it as a ticket with a view preview
     showSeat(info, seat, preview, actions) {
       render(
         `
@@ -140,7 +158,7 @@ export function createPanel() {
       render(`
         <div class="panel-step">Step 2 of 3</div>
         <div class="panel-heading">Row ${seat.row} · Seat ${seat.seat}</div>
-        <div class="panel-sub">${info.stand} · ${info.tier} tier · Block ${info.number}</div>
+        <div class="panel-sub">${placeOf(info)} · ${titleOf(info)}</div>
         <div class="panel-taken">Sorry, this seat is taken.</div>
         <div class="panel-hint">Please choose another seat.</div>
       `);

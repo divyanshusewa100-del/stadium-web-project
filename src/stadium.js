@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createSkyboxes } from './skyboxes.js'; // NEW: VIP glass boxes
 
 // ---------- Settings ----------
 const OVAL = 52 / 75;                          // squash the circle into an oval
@@ -13,10 +14,11 @@ const TAKEN_COLOR = new THREE.Color('#4a4a4a'); // dark grey for taken seats
 const VIP_COLOR = '#d4a017';                   // gold
 
 // ---------- Data: one object for each tier (prices in NPR) ----------
+// CHANGED: the upper tier now starts at 27 m (was 24) to make room for the skyboxes
 const TIERS = [
   { level: 1, name: 'Lower',  startRadius: 75,  startHeight: 1,  rows: 25, rowDepth: 0.8, rowRise: 0.4,  color: '#c0392b', sidePrice: 1500, endPrice: 1000 },
   { level: 2, name: 'Middle', startRadius: 96,  startHeight: 14, rows: 15, rowDepth: 0.8, rowRise: 0.5,  color: '#2a4d9b', sidePrice: 2500, endPrice: 1800 },
-  { level: 3, name: 'Upper',  startRadius: 109, startHeight: 24, rows: 30, rowDepth: 0.8, rowRise: 0.55, color: '#b03a2e', sidePrice: 800,  endPrice: 500 },
+  { level: 3, name: 'Upper',  startRadius: 109, startHeight: 27, rows: 30, rowDepth: 0.8, rowRise: 0.55, color: '#b03a2e', sidePrice: 800,  endPrice: 500 },
 ];
 
 // ---------- The shape of ONE seat (a seat base + a backrest) ----------
@@ -155,7 +157,7 @@ function createSection(tier, index, points) {
     price: price,
     totalSeats: seatList.length,
     availableSeats: available,
-    seatMesh: seats, // link to this section's seats (used in the next steps)
+    seatMesh: seats, // link to this section's seats
   };
 
   return section;
@@ -191,7 +193,16 @@ export function createStadium() {
     }
   }
 
-  // Keep a list of all sections so we can click them
+  // NEW: skyboxes - their glass fronts are clickable just like sections
+  const skyboxes = createSkyboxes();
+  stadium.add(skyboxes.group);
+  skyboxes.clickable.forEach((glass) => {
+    sections.push(glass);
+    totalSeats += glass.userData.totalSeats;
+  });
+  skyboxes.seatMeshes.forEach((seats) => stadium.add(seats));
+
+  // Keep a list of everything clickable (sections + skyboxes)
   stadium.userData.sections = sections;
 
   // Print information in the browser console (F12 → Console)
