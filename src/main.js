@@ -1,6 +1,7 @@
 import './style.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createStadium } from './stadium.js'; // NEW: bring in the stadium
 
 // ---------- 1. Scene ----------
 const scene = new THREE.Scene();
@@ -13,7 +14,7 @@ const camera = new THREE.PerspectiveCamera(
   0.1,
   1000
 );
-camera.position.set(0, 60, 90); // x = side, y = height, z = distance
+camera.position.set(0, 140, 200); // CHANGED: further back to see the whole stadium
 
 // ---------- 3. Renderer ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -31,7 +32,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;                 // smooth movement
 controls.maxPolarAngle = Math.PI / 2 - 0.05;   // stop the camera going under the ground
 controls.minDistance = 20;                     // closest zoom
-controls.maxDistance = 200;                    // furthest zoom
+controls.maxDistance = 400;                    // CHANGED: zoom out further
 
 // ---------- 6. Ground around the stadium ----------
 const ground = new THREE.Mesh(
@@ -88,13 +89,16 @@ spot.rotation.x = -Math.PI / 2;
 spot.position.y = 0.05;
 scene.add(spot);
 
-// ---------- 9. Animation loop ----------
+// ---------- 9. The stadium (NEW) ----------
+scene.add(createStadium());
+
+// ---------- 10. Animation loop ----------
 renderer.setAnimationLoop(() => {
   controls.update(); // needed for smooth movement
   renderer.render(scene, camera);
 });
 
-// ---------- 10. Resize ----------
+// ---------- 11. Resize ----------
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
