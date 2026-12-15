@@ -43,13 +43,14 @@ export function setupSectionPicker(camera, renderer, sections) {
 
   // ---------- Show and hide the popup ----------
   function showPopup(section, x, y) {
-    const info = section.userData; // the section's "ID card" from Step 8
+    const info = section.userData; // the section's "ID card"
 
     popup.innerHTML = `
       <button class="popup-close" aria-label="Close">×</button>
       <div class="popup-label">From</div>
       <div class="popup-title">${info.stand}</div>
       <div class="popup-sub">${info.tier} tier · Section ${info.number}</div>
+      <div class="popup-sub">● ${info.availableSeats} of ${info.totalSeats} seats left</div>
       <div class="popup-price">${CURRENCY} ${info.price.toLocaleString()}</div>
     `;
     popup.style.left = x + 'px';

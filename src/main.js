@@ -2,7 +2,7 @@ import './style.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createStadium } from './stadium.js';
-import { setupSectionPicker } from './sectionPicker.js'; // NEW: clicking sections
+import { setupSectionPicker } from './sectionPicker.js';
 
 // ---------- 1. Scene ----------
 const scene = new THREE.Scene();
@@ -12,13 +12,14 @@ scene.background = new THREE.Color('#87ceeb'); // sky blue
 const camera = new THREE.PerspectiveCamera(
   60,
   window.innerWidth / window.innerHeight,
-  0.1,
-  1000
+  1,    // CHANGED: nearest distance (was 0.1) - stops flickering lines on the pitch
+  1000  // furthest distance
 );
 camera.position.set(0, 140, 200); // x = side, y = height, z = distance
 
 // ---------- 3. Renderer ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // NEW: sharp on high-resolution screens
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.querySelector('#app').appendChild(renderer.domElement);
 
@@ -41,7 +42,7 @@ const ground = new THREE.Mesh(
   new THREE.MeshStandardMaterial({ color: '#555555' })
 );
 ground.rotation.x = -Math.PI / 2; // lay it flat
-ground.position.y = -0.1;         // just under the pitch
+ground.position.y = -0.3;         // CHANGED: a bit lower, so it never flickers with the grass
 scene.add(ground);
 
 // ---------- 7. The pitch (105 m long, 68 m wide, like a real one) ----------
@@ -94,7 +95,7 @@ scene.add(spot);
 const stadium = createStadium();
 scene.add(stadium);
 
-// NEW: make the sections hoverable and clickable
+// Make the sections hoverable and clickable
 setupSectionPicker(camera, renderer, stadium.userData.sections);
 
 // ---------- 10. Animation loop ----------

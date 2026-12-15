@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ---------- Settings ----------
 const OVAL = 52 / 75;                          // squash the circle into an oval
@@ -6,12 +7,29 @@ const SECTIONS_PER_TIER = 20;                  // how many slices each tier is c
 const GAP = THREE.MathUtils.degToRad(0.6);     // small aisle between sections
 const VIP_PRICE = 5000;                        // price for the VIP Box (NPR)
 
+const SEAT_SPACING = 0.6;                      // metres between seats in a row
+const TAKEN_CHANCE = 0.3;                      // 30% of seats are already sold (demo)
+const TAKEN_COLOR = new THREE.Color('#4a4a4a'); // dark grey for taken seats
+const VIP_COLOR = '#d4a017';                   // gold
+
 // ---------- Data: one object for each tier (prices in NPR) ----------
 const TIERS = [
   { level: 1, name: 'Lower',  startRadius: 75,  startHeight: 1,  rows: 25, rowDepth: 0.8, rowRise: 0.4,  color: '#c0392b', sidePrice: 1500, endPrice: 1000 },
   { level: 2, name: 'Middle', startRadius: 96,  startHeight: 14, rows: 15, rowDepth: 0.8, rowRise: 0.5,  color: '#2a4d9b', sidePrice: 2500, endPrice: 1800 },
   { level: 3, name: 'Upper',  startRadius: 109, startHeight: 24, rows: 30, rowDepth: 0.8, rowRise: 0.55, color: '#b03a2e', sidePrice: 800,  endPrice: 500 },
 ];
+
+// ---------- The shape of ONE seat (a seat base + a backrest) ----------
+function createSeatShape() {
+  const base = new THREE.BoxGeometry(0.5, 0.1, 0.45);
+  base.translate(0, 0.4, 0.05);   // lift the seat up off the step
+
+  const back = new THREE.BoxGeometry(0.5, 0.5, 0.08);
+  back.translate(0, 0.65, -0.2);  // backrest behind the seat
+
+  return mergeGeometries([base, back]); // join them into one shape
+}
+const SEAT_GEOMETRY = createSeatShape(); // every seat shares this one shape
 
 // ---------- Side view of a tier (the steps) ----------
 function makeTierProfile(tier) {
@@ -43,12 +61,63 @@ function getStandName(angleDeg) {
   return 'West Stand';
 }
 
+// ---------- Build all the seats for one section ----------
+function createSeats(tier, index, seatColor) {
+  const sliceSize = (Math.PI * 2) / SECTIONS_PER_TIER;
+  const start = index * sliceSize + GAP;   // leave room for the aisle
+  const usable = sliceSize - GAP * 2;      // the part of the slice seats can use
+
+  // Step 1: work out where every seat goes
+  const positions = [];
+  const seatInfo = [];
+
+  for (let row = 0; row < tier.rows; row++) {
+    const r = tier.startRadius + (row + 0.5) * tier.rowDepth; // middle of this step
+    const y = tier.startHeight + row * tier.rowRise;          // height of this step
+
+    // How many seats fit in this row?
+    const rowLength = r * usable * (1 + OVAL) / 2;
+    const seatsInRow = Math.max(1, Math.floor(rowLength / SEAT_SPACING));
+
+    for (let s = 0; s < seatsInRow; s++) {
+      const angle = start + (s + 0.5) * (usable / seatsInRow);
+      const x = r * Math.sin(angle);
+      const z = r * Math.cos(angle) * OVAL;
+
+      positions.push({ x, y, z });
+      seatInfo.push({
+        row: row + 1,
+        seat: s + 1,
+        status: Math.random() < TAKEN_CHANCE ? 'taken' : 'available',
+      });
+    }
+  }
+
+  // Step 2: draw them all at once with an InstancedMesh
+  const material = new THREE.MeshStandardMaterial(); // colour is set per seat below
+  const seats = new THREE.InstancedMesh(SEAT_GEOMETRY, material, positions.length);
+  const helper = new THREE.Object3D(); // used to work out each seat's position and rotation
+
+  positions.forEach((p, i) => {
+    helper.position.set(p.x, p.y, p.z);
+    helper.rotation.y = Math.atan2(-p.x, -p.z); // turn the seat to face the pitch
+    helper.updateMatrix();
+    seats.setMatrixAt(i, helper.matrix);
+
+    const isTaken = seatInfo[i].status === 'taken';
+    seats.setColorAt(i, isTaken ? TAKEN_COLOR : seatColor);
+  });
+
+  seats.userData.seats = seatInfo; // the row, seat and status of every seat
+  return seats;
+}
+
 // ---------- Build one section (one pizza slice) ----------
 function createSection(tier, index, points) {
-  const sliceSize = (Math.PI * 2) / SECTIONS_PER_TIER;  // size of one slice
-  const start = index * sliceSize + GAP / 2;            // where this slice starts
+  const sliceSize = (Math.PI * 2) / SECTIONS_PER_TIER;
+  const start = index * sliceSize + GAP / 2;
 
-  // LatheGeometry(points, smoothness, start angle, slice size)
+  // The concrete steps
   const geometry = new THREE.LatheGeometry(points, 12, start, sliceSize - GAP);
 
   // Work out the section's details
@@ -62,15 +131,21 @@ function createSection(tier, index, points) {
   else if (isSide) price = tier.sidePrice;
   else price = tier.endPrice;
 
-  // Colour: VIP is gold; other sections alternate light and dark
-  const color = new THREE.Color(isVIP ? '#d4a017' : tier.color);
-  if (!isVIP && index % 2 === 1) color.offsetHSL(0, 0, 0.06);
+  // Steps are grey concrete (alternating shades); VIP steps are light gold
+  const concrete = new THREE.Color(isVIP ? '#c9b37e' : '#a6a6a6');
+  if (!isVIP && index % 2 === 1) concrete.offsetHSL(0, 0, -0.05);
 
-  const material = new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide });
+  const material = new THREE.MeshStandardMaterial({ color: concrete, side: THREE.DoubleSide });
   const section = new THREE.Mesh(geometry, material);
   section.scale.z = OVAL;
 
-  // Save the section's information inside the mesh (we'll use it for clicking)
+  // The seats sitting on these steps
+  const seatColor = new THREE.Color(isVIP ? VIP_COLOR : tier.color);
+  const seats = createSeats(tier, index, seatColor);
+  const seatList = seats.userData.seats;
+  const available = seatList.filter((s) => s.status === 'available').length;
+
+  // The section's "ID card"
   const number = tier.level * 100 + index + 1; // e.g. 101, 215, 320
   section.name = `Section ${number}`;
   section.userData = {
@@ -78,6 +153,9 @@ function createSection(tier, index, points) {
     stand: isVIP ? 'VIP Box' : stand,
     tier: tier.name,
     price: price,
+    totalSeats: seatList.length,
+    availableSeats: available,
+    seatMesh: seats, // link to this section's seats (used in the next steps)
   };
 
   return section;
@@ -98,22 +176,36 @@ export function createStadium() {
   apron.position.y = -0.05;
   stadium.add(apron);
 
-  // Build every section of every tier
+  // Build every section of every tier, plus its seats
   const sections = [];
+  let totalSeats = 0;
+
   for (const tier of TIERS) {
     const points = makeTierProfile(tier);
     for (let i = 0; i < SECTIONS_PER_TIER; i++) {
       const section = createSection(tier, i, points);
       stadium.add(section);
+      stadium.add(section.userData.seatMesh);
       sections.push(section);
+      totalSeats += section.userData.totalSeats;
     }
   }
 
-  // Keep a list of all sections so we can click them later
+  // Keep a list of all sections so we can click them
   stadium.userData.sections = sections;
 
-  // Print a table of all sections (open the browser console with F12 to see it)
-  console.table(sections.map((s) => s.userData));
+  // Print information in the browser console (F12 → Console)
+  console.log(`Total seats in the stadium: ${totalSeats.toLocaleString()}`);
+  console.table(
+    sections.map((s) => ({
+      section: s.userData.number,
+      stand: s.userData.stand,
+      tier: s.userData.tier,
+      price: s.userData.price,
+      seats: s.userData.totalSeats,
+      available: s.userData.availableSeats,
+    }))
+  );
 
   return stadium;
 }
