@@ -1,44 +1,100 @@
 import './style.css';
 import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-// 1. The scene: the "world" that holds everything
+// ---------- 1. Scene ----------
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#87ceeb'); // sky blue
 
-// 2. The camera: our eye looking at the world
+// ---------- 2. Camera ----------
 const camera = new THREE.PerspectiveCamera(
-  75,                                      // how wide the view is
-  window.innerWidth / window.innerHeight,  // screen shape
-  0.1,                                     // nearest thing we can see
-  1000                                     // farthest thing we can see
+  60,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  1000
 );
-camera.position.z = 5; // move the camera back so we can see the cube
+camera.position.set(0, 60, 90); // x = side, y = height, z = distance
 
-// 3. The renderer: draws the world onto the screen
+// ---------- 3. Renderer ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.querySelector('#app').appendChild(renderer.domElement);
 
-// 4. Lights: without light, everything looks black
-const sunLight = new THREE.DirectionalLight('#ffffff', 2);
-sunLight.position.set(5, 5, 5);
-scene.add(sunLight);
-scene.add(new THREE.AmbientLight('#ffffff', 0.5));
+// ---------- 4. Lights ----------
+scene.add(new THREE.HemisphereLight('#ffffff', '#444444', 1.5)); // soft light from sky and ground
+const sun = new THREE.DirectionalLight('#ffffff', 2);
+sun.position.set(50, 100, 50);
+scene.add(sun);
 
-// 5. Our first object: a green cube
-const geometry = new THREE.BoxGeometry(2, 2, 2);                       // the shape
-const material = new THREE.MeshStandardMaterial({ color: '#2e8b57' }); // the look
-const cube = new THREE.Mesh(geometry, material);                       // shape + look
-scene.add(cube);
+// ---------- 5. Mouse controls ----------
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;                 // smooth movement
+controls.maxPolarAngle = Math.PI / 2 - 0.05;   // stop the camera going under the ground
+controls.minDistance = 20;                     // closest zoom
+controls.maxDistance = 200;                    // furthest zoom
 
-// 6. Animation: runs about 60 times every second
+// ---------- 6. Ground around the stadium ----------
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(300, 300),
+  new THREE.MeshStandardMaterial({ color: '#555555' })
+);
+ground.rotation.x = -Math.PI / 2; // lay it flat
+ground.position.y = -0.1;         // just under the pitch
+scene.add(ground);
+
+// ---------- 7. The pitch (105 m long, 68 m wide, like a real one) ----------
+const pitch = new THREE.Mesh(
+  new THREE.PlaneGeometry(105, 68),
+  new THREE.MeshStandardMaterial({ color: '#2e8b57' })
+);
+pitch.rotation.x = -Math.PI / 2; // lay it flat
+scene.add(pitch);
+
+// ---------- 8. White lines ----------
+const lineMaterial = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+const LINE = 0.3; // line thickness in metres
+
+// Draws one flat white strip
+function addStrip(sizeX, sizeZ, x, z) {
+  const strip = new THREE.Mesh(new THREE.PlaneGeometry(sizeX, sizeZ), lineMaterial);
+  strip.rotation.x = -Math.PI / 2;
+  strip.position.set(x, 0.05, z); // a tiny bit above the grass
+  scene.add(strip);
+}
+
+// Draws a rectangle outline using 4 strips
+function addRectangle(sizeX, sizeZ, x, z) {
+  addStrip(sizeX, LINE, x, z - sizeZ / 2); // top
+  addStrip(sizeX, LINE, x, z + sizeZ / 2); // bottom
+  addStrip(LINE, sizeZ, x - sizeX / 2, z); // left
+  addStrip(LINE, sizeZ, x + sizeX / 2, z); // right
+}
+
+addRectangle(105, 68, 0, 0);          // outside lines
+addStrip(LINE, 68, 0, 0);             // halfway line
+addRectangle(16.5, 40.3, -44.25, 0);  // left penalty box
+addRectangle(16.5, 40.3, 44.25, 0);   // right penalty box
+addRectangle(5.5, 18.3, -49.75, 0);   // left goal box
+addRectangle(5.5, 18.3, 49.75, 0);    // right goal box
+
+// Centre circle and centre spot
+const circle = new THREE.Mesh(new THREE.RingGeometry(9, 9.3, 64), lineMaterial);
+circle.rotation.x = -Math.PI / 2;
+circle.position.y = 0.05;
+scene.add(circle);
+
+const spot = new THREE.Mesh(new THREE.CircleGeometry(0.4, 32), lineMaterial);
+spot.rotation.x = -Math.PI / 2;
+spot.position.y = 0.05;
+scene.add(spot);
+
+// ---------- 9. Animation loop ----------
 renderer.setAnimationLoop(() => {
-  cube.rotation.x += 0.01;
-  cube.rotation.y += 0.01;
+  controls.update(); // needed for smooth movement
   renderer.render(scene, camera);
 });
 
-// 7. Keep it looking right when the window changes size
+// ---------- 10. Resize ----------
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
