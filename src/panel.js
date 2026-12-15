@@ -1,0 +1,143 @@
+const CURRENCY = 'NPR';
+
+// ---------- The match (demo data - change it to anything you like) ----------
+const MATCH = {
+  competition: 'Nepal Super League',
+  title: 'Kathmandu Derby',
+  teams: 'Himalayan Lions vs Valley Rangers',
+  date: 'Sat 20 Dec · 20:00',
+  venue: 'Grand Arena',
+};
+
+// ---------- What each seat colour means ----------
+const LEGEND = [
+  { color: '#c0392b', label: 'Available: Lower & Upper' },
+  { color: '#2a4d9b', label: 'Available: Middle' },
+  { color: '#d4a017', label: 'Available: VIP Box' },
+  { color: '#4a4a4a', label: 'Taken' },
+  { color: '#2ecc71', label: 'Your seat' },
+];
+
+// Small helper: turn 1500 into "NPR 1,500"
+function money(amount) {
+  return `${CURRENCY} ${amount.toLocaleString()}`;
+}
+
+// ---------- Create the side panel ----------
+export function createPanel() {
+  const panel = document.createElement('aside');
+  panel.id = 'side-panel';
+  document.body.appendChild(panel);
+
+  // The match card at the top (always shown)
+  function matchHTML() {
+    return `
+      <div class="panel-match">
+        <div class="panel-label">${MATCH.competition}</div>
+        <div class="panel-title">${MATCH.title}</div>
+        <div class="panel-sub">${MATCH.teams}</div>
+        <div class="panel-sub">${MATCH.date} · ${MATCH.venue}</div>
+      </div>
+    `;
+  }
+
+  // The colour legend at the bottom (always shown)
+  function legendHTML() {
+    const rows = LEGEND.map(
+      (item) => `
+        <div class="legend-row">
+          <span class="legend-swatch" style="background:${item.color}"></span>
+          ${item.label}
+        </div>`
+    ).join('');
+    return `<div class="panel-legend"><div class="panel-label">Seat colours</div>${rows}</div>`;
+  }
+
+  // Draw the panel: match + the middle part (changes) + legend
+  // "actions" connects buttons (data-action="...") to functions
+  function render(bodyHTML, actions = {}) {
+    panel.innerHTML = matchHTML() + `<div class="panel-body">${bodyHTML}</div>` + legendHTML();
+
+    for (const name in actions) {
+      const button = panel.querySelector(`[data-action="${name}"]`);
+      if (button) button.onclick = actions[name];
+    }
+  }
+
+  // ---------- The different things the panel can show ----------
+  return {
+    // Nothing chosen yet
+    showStart() {
+      render(`
+        <div class="panel-step">Step 1 of 3</div>
+        <div class="panel-heading">Pick a block</div>
+        <div class="panel-sub">Click any coloured block in the stadium to see its seats and prices.</div>
+      `);
+    },
+
+    // A block (section) is chosen
+    showSection(info) {
+      render(`
+        <div class="panel-step">Step 2 of 3</div>
+        <div class="panel-heading">${info.stand}</div>
+        <div class="panel-sub">${info.tier} tier · Block ${info.number}</div>
+        <div class="panel-sub">● ${info.availableSeats} of ${info.totalSeats} seats left</div>
+        <div class="panel-price">${money(info.price)}</div>
+        <div class="panel-hint">Now tap a seat to choose it.</div>
+      `);
+    },
+
+    // An available seat is chosen
+    showSeat(info, seat, actions) {
+      render(
+        `
+        <div class="panel-step">Step 3 of 3</div>
+        <div class="panel-heading">Row ${seat.row} · Seat ${seat.seat}</div>
+        <div class="panel-sub">${info.stand} · ${info.tier} tier · Block ${info.number}</div>
+        <div class="panel-price">${money(info.price)}</div>
+        <button class="panel-button secondary" data-action="view">👁 View from this seat</button>
+        <button class="panel-button" data-action="book">Book this seat</button>
+      `,
+        actions
+      );
+    },
+
+    // A taken seat was clicked
+    showTaken(info, seat) {
+      render(`
+        <div class="panel-step">Step 2 of 3</div>
+        <div class="panel-heading">Row ${seat.row} · Seat ${seat.seat}</div>
+        <div class="panel-sub">${info.stand} · ${info.tier} tier · Block ${info.number}</div>
+        <div class="panel-taken">Sorry, this seat is taken.</div>
+        <div class="panel-hint">Please choose another seat.</div>
+      `);
+    },
+
+    // Looking at the pitch from the seat
+    showSeatView(info, seat, actions) {
+      render(
+        `
+        <div class="panel-step">Your view from</div>
+        <div class="panel-heading">Row ${seat.row} · Seat ${seat.seat}</div>
+        <div class="panel-sub">${info.stand} · ${info.tier} tier · Block ${info.number}</div>
+        <div class="panel-price">${money(info.price)}</div>
+        <div class="panel-hint">Drag to look around. Would you book this view?</div>
+        <button class="panel-button secondary" data-action="back">↩ Back to seat</button>
+        <button class="panel-button" data-action="book">Book this seat</button>
+      `,
+        actions
+      );
+    },
+
+    // The "Book" button was pressed
+    showBooked(info, seat) {
+      render(`
+        <div class="panel-success">✓ Seat held for you</div>
+        <div class="panel-heading">Row ${seat.row} · Seat ${seat.seat}</div>
+        <div class="panel-sub">${info.stand} · ${info.tier} tier · Block ${info.number}</div>
+        <div class="panel-price">${money(info.price)}</div>
+        <div class="panel-hint">Checkout is coming soon (Version 2).</div>
+      `);
+    },
+  };
+}

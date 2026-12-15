@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { createPanel } from './panel.js'; // NEW: the side panel
 
-const CURRENCY = 'NPR'; // Nepalese rupees
+const CURRENCY = 'NPR'; // used in the hover tooltip
 
 // How much each section glows
 const NO_GLOW = new THREE.Color('#000000');
@@ -16,21 +17,12 @@ const OVERVIEW_TARGET = new THREE.Vector3(0, 0, 0);       // looking at the cent
 const FLY_SPEED = 0.08;                                   // 0.01 = very slow, 0.2 = very fast
 const NEAREST_SEAT_RANGE = 1.5;                           // how far (metres) a "near miss" can be
 
-// NEW: seat view settings
-const NORMAL_MIN_DISTANCE = 20; // normal closest zoom (same as main.js)
+// Seat view settings
+const NORMAL_MIN_DISTANCE = 20;     // normal closest zoom (same as main.js)
 const SEAT_VIEW_MIN_DISTANCE = 0.5; // in seat view, the camera can be very close to its target
-const EYE_HEIGHT = 1.2;         // a sitting person's eyes are about 1.2 m above the seat
-const LOOK_DISTANCE = 2;        // the camera turns around a point 2 m in front (like turning your head)
+const EYE_HEIGHT = 1.2;             // a sitting person's eyes are about 1.2 m above the seat
+const LOOK_DISTANCE = 2;            // turn around a point 2 m in front (like turning your head)
 const PITCH_CENTRE = new THREE.Vector3(0, 0, 0);
-
-// What each seat colour means (shown in the legend)
-const LEGEND = [
-  { color: '#c0392b', label: 'Available: Lower & Upper' },
-  { color: '#2a4d9b', label: 'Available: Middle' },
-  { color: '#d4a017', label: 'Available: VIP Box' },
-  { color: '#4a4a4a', label: 'Taken' },
-  { color: '#2ecc71', label: 'Your seat' },
-];
 
 export function setupSectionPicker(camera, renderer, sections, controls) {
   const raycaster = new THREE.Raycaster(); // the invisible laser
@@ -41,25 +33,15 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
   let selected = null;   // section that was clicked
   let chosenSeat = null; // the seat you picked: { mesh, index, originalColor }
 
-  // ---------- Create the popup box (plain HTML) ----------
-  const popup = document.createElement('div');
-  popup.id = 'section-popup';
-  popup.hidden = true;
-  document.body.appendChild(popup);
+  // ---------- NEW: the side panel ----------
+  const panel = createPanel();
+  panel.showStart();
 
-  // ---------- Colour legend (bottom left) ----------
-  const legend = document.createElement('div');
-  legend.id = 'seat-legend';
-  legend.innerHTML =
-    '<div class="legend-title">Seat colours</div>' +
-    LEGEND.map(
-      (item) => `
-        <div class="legend-row">
-          <span class="legend-swatch" style="background:${item.color}"></span>
-          ${item.label}
-        </div>`
-    ).join('');
-  document.body.appendChild(legend);
+  // ---------- NEW: small tooltip that follows the mouse ----------
+  const tip = document.createElement('div');
+  tip.id = 'hover-tip';
+  tip.hidden = true;
+  document.body.appendChild(tip);
 
   // ---------- "Back to stadium view" button ----------
   const overviewButton = document.createElement('button');
@@ -74,7 +56,7 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
   // ---------- Camera flight ----------
   let flight = null; // where the camera is flying to: { position, target, onArrive }
 
-  // NEW: onArrive runs when the camera gets there.
+  // onArrive runs when the camera gets there.
   // By default it puts the normal zoom limit back (in case we were in seat view).
   function flyTo(position, target, onArrive = () => (controls.minDistance = NORMAL_MIN_DISTANCE)) {
     flight = { position: position.clone(), target: target.clone(), onArrive };
@@ -125,13 +107,12 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
     flyTo(cameraSpot, centre);
   }
 
-  // NEW: fly into a seat and look at the pitch
+  // Fly into a seat and look at the pitch
   function flyToSeatView(seatMesh, index) {
     const seatSpot = seatPositions(seatMesh)[index];
 
-    // Where your eyes would be
     const eye = seatSpot.clone();
-    eye.y += EYE_HEIGHT;
+    eye.y += EYE_HEIGHT; // where your eyes would be
 
     // A point a little in front of you, in the direction of the pitch
     const direction = PITCH_CENTRE.clone().sub(eye).normalize();
@@ -203,70 +184,31 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
     if (section) section.material.emissive.copy(glowFor(section));
   }
 
-  // ---------- Popup ----------
-  // NEW: "actions" connects buttons inside the popup to functions
-  function openPopup(html, x, y, actions = {}) {
-    popup.innerHTML = html;
-    popup.style.left = x + 'px';
-    popup.style.top = y + 'px';
-    popup.hidden = false;
-    popup.querySelector('.popup-close').onclick = () => (popup.hidden = true);
-
-    // Connect each button that has a data-action="..." to its function
-    for (const name in actions) {
-      const button = popup.querySelector(`[data-action="${name}"]`);
-      if (button) button.onclick = actions[name];
-    }
-
-    // Replay the pop-in animation every time the popup opens
-    popup.classList.remove('pop');
-    void popup.offsetWidth;
-    popup.classList.add('pop');
-  }
-
-  function sectionPopupHTML(info) {
-    return `
-      <button class="popup-close" aria-label="Close">×</button>
-      <div class="popup-label">From</div>
-      <div class="popup-title">${info.stand}</div>
-      <div class="popup-sub">${info.tier} tier · Section ${info.number}</div>
-      <div class="popup-sub">● ${info.availableSeats} of ${info.totalSeats} seats left</div>
-      <div class="popup-price">${CURRENCY} ${info.price.toLocaleString()}</div>
-      <div class="popup-sub">Click a seat to choose it</div>
-    `;
-  }
-
-  function seatPopupHTML(section, seat) {
+  // ---------- NEW: tell the panel about the chosen seat ----------
+  function showChosenSeat(section, seatMesh, index) {
     const info = section.userData;
-    const isTaken = seat.status === 'taken';
+    const seat = seatMesh.userData.seats[index];
 
-    // Only available seats get a price and the "view" button
-    const extra = isTaken
-      ? ''
-      : `<div class="popup-price">${CURRENCY} ${info.price.toLocaleString()}</div>
-         <button class="popup-button" data-action="view">👁 View from this seat</button>`;
-
-    return `
-      <button class="popup-close" aria-label="Close">×</button>
-      <div class="popup-label">Row ${seat.row} · Seat ${seat.seat}</div>
-      <div class="popup-title">${isTaken ? 'Taken' : 'Available'}</div>
-      <div class="popup-sub">${info.stand} · ${info.tier} tier · Section ${info.number}</div>
-      ${extra}
-    `;
+    panel.showSeat(info, seat, {
+      view: () => showSeatView(section, seatMesh, index),
+      book: () => panel.showBooked(info, seat),
+    });
   }
 
-  // NEW: the popup shown while you're "sitting" in the seat
-  function seatViewHTML(section, seat) {
+  // ---------- NEW: go into seat view and update the panel ----------
+  function showSeatView(section, seatMesh, index) {
     const info = section.userData;
-    return `
-      <button class="popup-close" aria-label="Close">×</button>
-      <div class="popup-label">Your view from</div>
-      <div class="popup-title">Row ${seat.row} · Seat ${seat.seat}</div>
-      <div class="popup-sub">${info.stand} · ${info.tier} tier · Section ${info.number}</div>
-      <div class="popup-price">${CURRENCY} ${info.price.toLocaleString()}</div>
-      <div class="popup-sub">Drag to look around</div>
-      <button class="popup-button" data-action="back">↩ Back to section</button>
-    `;
+    const seat = seatMesh.userData.seats[index];
+
+    flyToSeatView(seatMesh, index);
+
+    panel.showSeatView(info, seat, {
+      back: () => {
+        flyToSection(section);
+        showChosenSeat(section, seatMesh, index);
+      },
+      book: () => panel.showBooked(info, seat),
+    });
   }
 
   // ---------- Choosing a seat ----------
@@ -277,53 +219,45 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
     chosenSeat = null;
   }
 
-  function chooseSeat(index, x, y) {
+  function chooseSeat(index) {
     const section = selected;
     const seatMesh = section.userData.seatMesh;
     const seat = seatMesh.userData.seats[index]; // row, seat number and status
 
-    if (seat.status === 'available') {
-      clearChosenSeat(); // only one seat at a time (for now)
-
-      const originalColor = new THREE.Color();
-      seatMesh.getColorAt(index, originalColor);
-      seatMesh.setColorAt(index, MY_SEAT_COLOR);
-      seatMesh.instanceColor.needsUpdate = true;
-
-      chosenSeat = { mesh: seatMesh, index, originalColor };
+    // Taken? Just tell the user
+    if (seat.status === 'taken') {
+      panel.showTaken(section.userData, seat);
+      return;
     }
 
-    openPopup(seatPopupHTML(section, seat), x, y, {
-      // NEW: what the "View from this seat" button does
-      view: () => {
-        flyToSeatView(seatMesh, index);
-        // Show the seat-view popup at the bottom middle of the screen
-        openPopup(seatViewHTML(section, seat), window.innerWidth / 2, window.innerHeight - 30, {
-          back: () => {
-            flyToSection(section);
-            openPopup(sectionPopupHTML(section.userData), window.innerWidth / 2, 200);
-          },
-        });
-      },
-    });
+    clearChosenSeat(); // only one seat at a time (for now)
+
+    // Remember the seat's colour, then paint it green
+    const originalColor = new THREE.Color();
+    seatMesh.getColorAt(index, originalColor);
+    seatMesh.setColorAt(index, MY_SEAT_COLOR);
+    seatMesh.instanceColor.needsUpdate = true;
+
+    chosenSeat = { mesh: seatMesh, index, originalColor };
+    showChosenSeat(section, seatMesh, index);
   }
 
   // ---------- Choosing a section ----------
   function selectSection(section) {
-    if (section !== selected) clearChosenSeat();
+    if (section && section === selected) return; // same block again: nothing changes
 
-    const isNew = section && section !== selected;
+    clearChosenSeat(); // new block (or none) = forget the old seat
+
     const old = selected;
     selected = section;
     paint(old);
     paint(selected);
 
     if (section) {
-      if (isNew) flyToSection(section); // fly in to the new section
-      // Show the section popup at the top middle of the screen
-      openPopup(sectionPopupHTML(section.userData), window.innerWidth / 2, 200);
+      flyToSection(section);
+      panel.showSection(section.userData);
     } else {
-      popup.hidden = true;
+      panel.showStart();
     }
   }
 
@@ -342,9 +276,23 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
       paint(hovered);
     }
 
+    // NEW: show the tooltip next to the mouse
+    if (section) {
+      const info = section.userData;
+      tip.textContent = `${info.stand} · Block ${info.number} · ${CURRENCY} ${info.price.toLocaleString()}`;
+      tip.style.left = event.clientX + 14 + 'px';
+      tip.style.top = event.clientY + 14 + 'px';
+      tip.hidden = false;
+    } else {
+      tip.hidden = true;
+    }
+
     const overSeat = findSeat() !== null;
     canvas.style.cursor = section || overSeat ? 'pointer' : 'default';
   });
+
+  // Hide the tooltip when the mouse leaves the 3D view
+  canvas.addEventListener('pointerleave', () => (tip.hidden = true));
 
   // Click: only count it if the mouse didn't move (so dragging doesn't click)
   let downX = 0;
@@ -371,7 +319,7 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
     // 1. Did we click a seat in the selected section?
     const seatIndex = findSeat();
     if (seatIndex !== null) {
-      chooseSeat(seatIndex, event.clientX, event.clientY);
+      chooseSeat(seatIndex);
       return;
     }
 
