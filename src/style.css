@@ -60,11 +60,11 @@ canvas {
   cursor: pointer;
 }
 
-/* ---------- "Stadium view" button (top left) ---------- */
-#overview-button {
+/* ---------- Buttons on top of the 3D view ---------- */
+#overview-button,
+#daynight-button {
   position: fixed;
   top: 16px;
-  left: 16px;
   padding: 10px 16px;
   border: none;
   border-radius: 999px;
@@ -77,6 +77,15 @@ canvas {
   cursor: pointer;
 }
 
-#overview-button:hover {
+#overview-button {
+  left: 16px;  /* top left */
+}
+
+#daynight-button {
+  right: 16px; /* top right */
+}
+
+#overview-button:hover,
+#daynight-button:hover {
   background: #f0f0f0;
 }

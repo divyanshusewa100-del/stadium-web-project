@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createStadium } from './stadium.js';
 import { setupSectionPicker } from './sectionPicker.js';
+import { setupAtmosphere } from './atmosphere.js'; // NEW: lights, roof, floodlights, day/night
 
 // ---------- 1. Scene ----------
 const scene = new THREE.Scene();
@@ -24,10 +25,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 document.querySelector('#app').appendChild(renderer.domElement);
 
 // ---------- 4. Lights ----------
-scene.add(new THREE.HemisphereLight('#ffffff', '#444444', 1.5)); // soft light from sky and ground
-const sun = new THREE.DirectionalLight('#ffffff', 2);
-sun.position.set(50, 100, 50);
-scene.add(sun);
+// MOVED: all lights now live in atmosphere.js (see section 10)
 
 // ---------- 5. Mouse controls ----------
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -95,16 +93,20 @@ scene.add(spot);
 const stadium = createStadium();
 scene.add(stadium);
 
-// Make sections and seats clickable (CHANGED: we also pass the controls, so it can fly the camera)
+// Make sections and seats clickable (and let it fly the camera)
 setupSectionPicker(camera, renderer, stadium.userData.sections, controls);
 
-// ---------- 10. Animation loop ----------
+// ---------- 10. Lights, roof, floodlights and day/night (NEW) ----------
+// This must come AFTER everything else is added, so shadows are turned on for all of it
+setupAtmosphere(scene, renderer);
+
+// ---------- 11. Animation loop ----------
 renderer.setAnimationLoop(() => {
   controls.update(); // needed for smooth movement
   renderer.render(scene, camera);
 });
 
-// ---------- 11. Resize ----------
+// ---------- 12. Resize ----------
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
