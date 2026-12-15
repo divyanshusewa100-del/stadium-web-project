@@ -4,7 +4,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createStadium } from './stadium.js';
 import { setupSectionPicker } from './sectionPicker.js';
 import { setupAtmosphere } from './atmosphere.js';
-import { createSurroundings } from './surroundings.js'; // NEW: park, trees, paths
+import { createSurroundings } from './surroundings.js';
+import { setupCameraShow } from './cameraShow.js'; // NEW: intro flyover and auto-rotate
 
 // ---------- 1. Scene ----------
 const scene = new THREE.Scene();
@@ -35,7 +36,7 @@ controls.maxPolarAngle = Math.PI / 2 - 0.05;   // stop the camera going under th
 controls.minDistance = 20;                     // closest zoom
 controls.maxDistance = 400;                    // furthest zoom
 
-// ---------- 6. Park around the stadium (CHANGED: was a grey square) ----------
+// ---------- 6. Park around the stadium ----------
 scene.add(createSurroundings());
 
 // ---------- 7. The pitch (105 m long, 68 m wide, like a real one) ----------
@@ -91,13 +92,16 @@ scene.add(stadium);
 // Make sections and seats clickable (and let it fly the camera)
 setupSectionPicker(camera, renderer, stadium.userData.sections, controls);
 
+// NEW: opening flyover, then auto-rotate when nobody is touching
+setupCameraShow(camera, controls, renderer);
+
 // ---------- 10. Lights, roof, floodlights, fog and day/night ----------
 // This must come AFTER everything else is added, so shadows are turned on for all of it
 setupAtmosphere(scene, renderer);
 
 // ---------- 11. Animation loop ----------
 renderer.setAnimationLoop(() => {
-  controls.update(); // needed for smooth movement
+  controls.update(); // needed for smooth movement (and auto-rotate)
   renderer.render(scene, camera);
 });
 
