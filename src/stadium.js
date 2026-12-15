@@ -4,12 +4,13 @@ import * as THREE from 'three';
 const OVAL = 52 / 75;                          // squash the circle into an oval
 const SECTIONS_PER_TIER = 20;                  // how many slices each tier is cut into
 const GAP = THREE.MathUtils.degToRad(0.6);     // small aisle between sections
+const VIP_PRICE = 5000;                        // price for the VIP Box (NPR)
 
-// ---------- Data: one object for each tier ----------
+// ---------- Data: one object for each tier (prices in NPR) ----------
 const TIERS = [
-  { level: 1, name: 'Lower',  startRadius: 75,  startHeight: 1,  rows: 25, rowDepth: 0.8, rowRise: 0.4,  color: '#c0392b', sidePrice: 120, endPrice: 80 },
-  { level: 2, name: 'Middle', startRadius: 96,  startHeight: 14, rows: 15, rowDepth: 0.8, rowRise: 0.5,  color: '#2a4d9b', sidePrice: 150, endPrice: 100 },
-  { level: 3, name: 'Upper',  startRadius: 109, startHeight: 24, rows: 30, rowDepth: 0.8, rowRise: 0.55, color: '#b03a2e', sidePrice: 60,  endPrice: 40 },
+  { level: 1, name: 'Lower',  startRadius: 75,  startHeight: 1,  rows: 25, rowDepth: 0.8, rowRise: 0.4,  color: '#c0392b', sidePrice: 1500, endPrice: 1000 },
+  { level: 2, name: 'Middle', startRadius: 96,  startHeight: 14, rows: 15, rowDepth: 0.8, rowRise: 0.5,  color: '#2a4d9b', sidePrice: 2500, endPrice: 1800 },
+  { level: 3, name: 'Upper',  startRadius: 109, startHeight: 24, rows: 30, rowDepth: 0.8, rowRise: 0.55, color: '#b03a2e', sidePrice: 800,  endPrice: 500 },
 ];
 
 // ---------- Side view of a tier (the steps) ----------
@@ -57,7 +58,7 @@ function createSection(tier, index, points) {
   const isVIP = tier.level === 2 && (index === 0 || index === SECTIONS_PER_TIER - 1);
 
   let price;
-  if (isVIP) price = 350;
+  if (isVIP) price = VIP_PRICE;
   else if (isSide) price = tier.sidePrice;
   else price = tier.endPrice;
 
