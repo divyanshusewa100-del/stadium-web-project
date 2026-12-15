@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createSkyboxes } from './skyboxes.js'; // NEW: VIP glass boxes
+import { createSkyboxes } from './skyboxes.js'; // VIP glass boxes
 
 // ---------- Settings ----------
 const OVAL = 52 / 75;                          // squash the circle into an oval
@@ -14,22 +13,102 @@ const TAKEN_COLOR = new THREE.Color('#4a4a4a'); // dark grey for taken seats
 const VIP_COLOR = '#d4a017';                   // gold
 
 // ---------- Data: one object for each tier (prices in NPR) ----------
-// CHANGED: the upper tier now starts at 27 m (was 24) to make room for the skyboxes
 const TIERS = [
   { level: 1, name: 'Lower',  startRadius: 75,  startHeight: 1,  rows: 25, rowDepth: 0.8, rowRise: 0.4,  color: '#c0392b', sidePrice: 1500, endPrice: 1000 },
   { level: 2, name: 'Middle', startRadius: 96,  startHeight: 14, rows: 15, rowDepth: 0.8, rowRise: 0.5,  color: '#2a4d9b', sidePrice: 2500, endPrice: 1800 },
   { level: 3, name: 'Upper',  startRadius: 109, startHeight: 27, rows: 30, rowDepth: 0.8, rowRise: 0.55, color: '#b03a2e', sidePrice: 800,  endPrice: 500 },
 ];
 
-// ---------- The shape of ONE seat (a seat base + a backrest) ----------
+// ---------- NEW: seat mosaics (words spelled with seat colours) ----------
+// centre = which direction (0 = South, 90 = East, 180 = North, 270 = West)
+// width  = how many degrees around the stadium the word covers
+const MOSAICS = [
+  { text: 'NEPAL', tier: 1, centre: 180, width: 80, color: '#f2f2f2' },
+  { text: 'GRAND ARENA', tier: 1, centre: 0, width: 90, color: '#f2f2f2' },
+];
+
+// Draw each word on a tiny invisible canvas: one pixel = one seat
+function createMosaic(mosaic, rows) {
+  const W = 240;  // pixels across (about one per seat)
+  const H = rows; // one pixel per row
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  // Black background, white letters
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `bold ${Math.round(H * 0.8)}px Arial, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Stretch the word sideways so it fills 90% of the width
+  const textWidth = ctx.measureText(mosaic.text).width;
+  ctx.translate(W / 2, H / 2);
+  ctx.scale((W * 0.9) / textWidth, 1);
+  ctx.fillText(mosaic.text, 0, 0);
+
+  return {
+    ...mosaic, // copy text, tier, centre, width
+    W,
+    H,
+    pixels: ctx.getImageData(0, 0, W, H).data, // the colour of every pixel
+    seatColor: new THREE.Color(mosaic.color),
+  };
+}
+
+const MOSAIC_LIST = MOSAICS.map((m) => createMosaic(m, TIERS.find((t) => t.level === m.tier).rows));
+
+// Is this seat part of a mosaic letter? Returns the mosaic colour, or null
+function mosaicColor(level, angleDeg, row, rows) {
+  for (const m of MOSAIC_LIST) {
+    if (m.tier !== level) continue;
+
+    // How far is this seat from the middle of the word? (between -180° and 180°)
+    let diff = angleDeg - m.centre;
+    diff = ((diff + 540) % 360) - 180;
+    if (Math.abs(diff) > m.width / 2) continue; // too far: not in this word
+
+    // Turn the seat's position into a pixel on the canvas
+    const u = 0.5 - diff / m.width;   // 0 = left edge, 1 = right edge (as seen from the pitch)
+    const v = 1 - row / (rows - 1);   // 0 = top row, 1 = front row
+    const px = Math.min(m.W - 1, Math.floor(u * m.W));
+    const py = Math.min(m.H - 1, Math.floor(v * m.H));
+
+    // Is that pixel white? (each pixel has 4 numbers: red, green, blue, alpha)
+    if (m.pixels[(py * m.W + px) * 4] > 128) return m.seatColor;
+  }
+  return null;
+}
+
+// ---------- CHANGED: the shape of ONE seat - a curved plastic bucket seat ----------
+// We draw the seat's SIDE outline, then stretch it sideways (like a cookie cutter)
 function createSeatShape() {
-  const base = new THREE.BoxGeometry(0.5, 0.1, 0.45);
-  base.translate(0, 0.4, 0.05);   // lift the seat up off the step
+  const side = new THREE.Shape();
+  // x = forwards/backwards, y = up/down (in metres)
+  side.moveTo(0.22, 0.40);                             // front edge of the seat, top
+  side.lineTo(-0.10, 0.38);                            // seat top, towards the back
+  side.quadraticCurveTo(-0.16, 0.40, -0.18, 0.50);     // curve up into the backrest
+  side.lineTo(-0.20, 0.85);                            // backrest, front side, top
+  side.lineTo(-0.26, 0.85);                            // top of the backrest
+  side.lineTo(-0.24, 0.48);                            // backrest, back side
+  side.quadraticCurveTo(-0.22, 0.33, -0.10, 0.32);     // curve under the seat
+  side.lineTo(0.22, 0.34);                             // seat bottom, front
+  side.closePath();
 
-  const back = new THREE.BoxGeometry(0.5, 0.5, 0.08);
-  back.translate(0, 0.65, -0.2);  // backrest behind the seat
+  // Stretch the outline 0.44 m wide
+  const geometry = new THREE.ExtrudeGeometry(side, {
+    depth: 0.44,
+    bevelEnabled: false, // no rounded edges (keeps 60,000 seats fast)
+    curveSegments: 4,    // few points on the curves (also for speed)
+  });
 
-  return mergeGeometries([base, back]); // join them into one shape
+  // Turn it so the seat faces forwards (+z) and is centred
+  geometry.rotateY(-Math.PI / 2);
+  geometry.translate(0.22, 0, 0);
+  return geometry;
 }
 const SEAT_GEOMETRY = createSeatShape(); // every seat shares this one shape
 
@@ -69,9 +148,10 @@ function createSeats(tier, index, seatColor) {
   const start = index * sliceSize + GAP;   // leave room for the aisle
   const usable = sliceSize - GAP * 2;      // the part of the slice seats can use
 
-  // Step 1: work out where every seat goes
+  // Step 1: work out where every seat goes (and its colour)
   const positions = [];
   const seatInfo = [];
+  const colors = []; // NEW: each seat's own colour (normal or mosaic)
 
   for (let row = 0; row < tier.rows; row++) {
     const r = tier.startRadius + (row + 0.5) * tier.rowDepth; // middle of this step
@@ -92,6 +172,10 @@ function createSeats(tier, index, seatColor) {
         seat: s + 1,
         status: Math.random() < TAKEN_CHANCE ? 'taken' : 'available',
       });
+
+      // NEW: is this seat part of a mosaic word?
+      const angleDeg = THREE.MathUtils.radToDeg(angle);
+      colors.push(mosaicColor(tier.level, angleDeg, row, tier.rows) || seatColor);
     }
   }
 
@@ -107,7 +191,7 @@ function createSeats(tier, index, seatColor) {
     seats.setMatrixAt(i, helper.matrix);
 
     const isTaken = seatInfo[i].status === 'taken';
-    seats.setColorAt(i, isTaken ? TAKEN_COLOR : seatColor);
+    seats.setColorAt(i, isTaken ? TAKEN_COLOR : colors[i]);
   });
 
   seats.userData.seats = seatInfo; // the row, seat and status of every seat
@@ -193,7 +277,7 @@ export function createStadium() {
     }
   }
 
-  // NEW: skyboxes - their glass fronts are clickable just like sections
+  // Skyboxes - their glass fronts are clickable just like sections
   const skyboxes = createSkyboxes();
   stadium.add(skyboxes.group);
   skyboxes.clickable.forEach((glass) => {

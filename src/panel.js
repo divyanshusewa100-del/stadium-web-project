@@ -14,7 +14,8 @@ const LEGEND = [
   { color: '#c0392b', label: 'Available: Lower & Upper' },
   { color: '#2a4d9b', label: 'Available: Middle' },
   { color: '#d4a017', label: 'Available: VIP Box' },
-  { color: '#7b4a2e', label: 'Available: Skybox (leather)' }, // NEW
+  { color: '#7b4a2e', label: 'Available: Skybox (leather)' },
+  { color: '#f2f2f2', label: 'Available: Mosaic letters' }, // NEW
   { color: '#4a4a4a', label: 'Taken' },
   { color: '#2ecc71', label: 'Your seat' },
 ];
@@ -26,18 +27,18 @@ function money(amount) {
 
 // Which gate to use - stand letter + tier number (e.g. "N3" = North, Upper)
 function gateFor(info) {
-  if (info.gate) return info.gate; // NEW: skyboxes have their own gate
+  if (info.gate) return info.gate; // skyboxes have their own gate
   if (info.stand === 'VIP Box') return 'VIP';
   const tierNumber = { Lower: 1, Middle: 2, Upper: 3 }[info.tier];
   return info.stand[0] + tierNumber;
 }
 
-// NEW: the small line above the title ("West Stand · Upper tier" or "VIP · Level 2")
+// The small line above the title ("West Stand · Upper tier" or "VIP · Level 2")
 function placeOf(info) {
   return info.isSkybox ? 'VIP · Level 2' : `${info.stand} · ${info.tier} tier`;
 }
 
-// NEW: the big title ("Block 313" or "Skybox 12")
+// The big title ("Block 313" or "Skybox 12")
 function titleOf(info) {
   return info.isSkybox ? `Skybox ${info.number}` : `Block ${info.number}`;
 }
@@ -93,7 +94,7 @@ export function createPanel() {
     const rows = LEGEND.map(
       (item) => `
         <div class="legend-row">
-          <span class="legend-swatch" style="background:${item.color}"></span>
+          <span class="legend-swatch" style="background:${item.color}; border:1px solid #ddd"></span>
           ${item.label}
         </div>`
     ).join('');
