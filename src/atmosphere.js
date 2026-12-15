@@ -86,6 +86,9 @@ export function setupAtmosphere(scene, renderer) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap; // soft edges
 
+  // NEW: fog - far-away things fade into the sky colour (starts at 450 m, full at 1000 m)
+  scene.fog = new THREE.Fog(DAY.sky, 450, 1000);
+
   // Soft light from the sky
   const skyLight = new THREE.HemisphereLight('#ffffff', '#444444', DAY.skyLight);
   scene.add(skyLight);
@@ -110,7 +113,7 @@ export function setupAtmosphere(scene, renderer) {
   const floodlights = createFloodlights();
   floodlights.forEach((f) => scene.add(f.tower));
 
-  // Let every normal object cast and receive shadows (not the 60,000 seats, to keep it fast)
+  // Let every normal object cast and receive shadows (not seats or trees, to keep it fast)
   scene.traverse((object) => {
     if (object.isMesh && !object.isInstancedMesh) {
       object.castShadow = true;
@@ -121,6 +124,7 @@ export function setupAtmosphere(scene, renderer) {
   // ---------- Day / night switch ----------
   function applyMode(mode) {
     scene.background = new THREE.Color(mode.sky);
+    scene.fog.color.set(mode.sky); // NEW: fog matches the sky
     skyLight.intensity = mode.skyLight;
     sun.intensity = mode.sun;
     floodlights.forEach((f) => {

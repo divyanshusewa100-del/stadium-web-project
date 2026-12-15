@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createStadium } from './stadium.js';
 import { setupSectionPicker } from './sectionPicker.js';
-import { setupAtmosphere } from './atmosphere.js'; // NEW: lights, roof, floodlights, day/night
+import { setupAtmosphere } from './atmosphere.js';
+import { createSurroundings } from './surroundings.js'; // NEW: park, trees, paths
 
 // ---------- 1. Scene ----------
 const scene = new THREE.Scene();
@@ -25,7 +26,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 document.querySelector('#app').appendChild(renderer.domElement);
 
 // ---------- 4. Lights ----------
-// MOVED: all lights now live in atmosphere.js (see section 10)
+// All lights live in atmosphere.js (see section 10)
 
 // ---------- 5. Mouse controls ----------
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -34,14 +35,8 @@ controls.maxPolarAngle = Math.PI / 2 - 0.05;   // stop the camera going under th
 controls.minDistance = 20;                     // closest zoom
 controls.maxDistance = 400;                    // furthest zoom
 
-// ---------- 6. Ground around the stadium ----------
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(300, 300),
-  new THREE.MeshStandardMaterial({ color: '#555555' })
-);
-ground.rotation.x = -Math.PI / 2; // lay it flat
-ground.position.y = -0.3;         // a bit lower, so it never flickers with the grass
-scene.add(ground);
+// ---------- 6. Park around the stadium (CHANGED: was a grey square) ----------
+scene.add(createSurroundings());
 
 // ---------- 7. The pitch (105 m long, 68 m wide, like a real one) ----------
 const pitch = new THREE.Mesh(
@@ -96,7 +91,7 @@ scene.add(stadium);
 // Make sections and seats clickable (and let it fly the camera)
 setupSectionPicker(camera, renderer, stadium.userData.sections, controls);
 
-// ---------- 10. Lights, roof, floodlights and day/night (NEW) ----------
+// ---------- 10. Lights, roof, floodlights, fog and day/night ----------
 // This must come AFTER everything else is added, so shadows are turned on for all of it
 setupAtmosphere(scene, renderer);
 
