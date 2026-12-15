@@ -16,6 +16,15 @@ const OVERVIEW_TARGET = new THREE.Vector3(0, 0, 0);       // looking at the cent
 const FLY_SPEED = 0.08;                                   // 0.01 = very slow, 0.2 = very fast
 const NEAREST_SEAT_RANGE = 1.5;                           // how far (metres) a "near miss" can be
 
+// NEW: what each seat colour means (shown in the legend)
+const LEGEND = [
+  { color: '#c0392b', label: 'Available: Lower & Upper' },
+  { color: '#2a4d9b', label: 'Available: Middle' },
+  { color: '#d4a017', label: 'Available: VIP Box' },
+  { color: '#4a4a4a', label: 'Taken' },
+  { color: '#2ecc71', label: 'Your seat' },
+];
+
 export function setupSectionPicker(camera, renderer, sections, controls) {
   const raycaster = new THREE.Raycaster(); // the invisible laser
   const mouse = new THREE.Vector2();       // mouse position for the laser
@@ -30,6 +39,20 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
   popup.id = 'section-popup';
   popup.hidden = true;
   document.body.appendChild(popup);
+
+  // ---------- NEW: colour legend (bottom left) ----------
+  const legend = document.createElement('div');
+  legend.id = 'seat-legend';
+  legend.innerHTML =
+    '<div class="legend-title">Seat colours</div>' +
+    LEGEND.map(
+      (item) => `
+        <div class="legend-row">
+          <span class="legend-swatch" style="background:${item.color}"></span>
+          ${item.label}
+        </div>`
+    ).join('');
+  document.body.appendChild(legend);
 
   // ---------- "Back to stadium view" button ----------
   const overviewButton = document.createElement('button');
@@ -157,6 +180,11 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
     popup.style.top = y + 'px';
     popup.hidden = false;
     popup.querySelector('.popup-close').onclick = () => (popup.hidden = true);
+
+    // NEW: replay the pop-in animation every time the popup opens
+    popup.classList.remove('pop');
+    void popup.offsetWidth; // tiny trick: makes the browser "forget" the old animation
+    popup.classList.add('pop');
   }
 
   function sectionPopupHTML(info) {

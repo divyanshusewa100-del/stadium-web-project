@@ -24,6 +24,22 @@ canvas {
   display: none;
 }
 
+/* NEW: the popup fades in and slides up a little */
+@keyframes popup-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% - 6px)) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, calc(-100% - 16px)) scale(1);
+  }
+}
+
+#section-popup.pop {
+  animation: popup-in 0.2s ease-out;
+}
+
 .popup-label {
   font-size: 11px;
   text-transform: uppercase;
@@ -75,6 +91,7 @@ canvas {
   font-weight: 600;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
   cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease; /* NEW: smooth hover */
 }
 
 #overview-button {
@@ -88,4 +105,41 @@ canvas {
 #overview-button:hover,
 #daynight-button:hover {
   background: #f0f0f0;
+  transform: translateY(-1px); /* NEW: lifts slightly on hover */
+}
+
+/* ---------- NEW: Seat colour legend (bottom left) ---------- */
+#seat-legend {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #111111;
+  font-family: system-ui, sans-serif;
+  font-size: 13px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.legend-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #888888;
+  margin-bottom: 6px;
+}
+
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.legend-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  flex-shrink: 0;
 }
