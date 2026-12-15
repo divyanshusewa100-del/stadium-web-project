@@ -1,40 +1,88 @@
 import * as THREE from 'three';
 
-// The stadium is an oval, not a circle.
-// We build a circle, then squash it to this shape.
-const OVAL = 52 / 75;
+// ---------- Settings ----------
+const OVAL = 52 / 75;                          // squash the circle into an oval
+const SECTIONS_PER_TIER = 20;                  // how many slices each tier is cut into
+const GAP = THREE.MathUtils.degToRad(0.6);     // small aisle between sections
 
-// Builds one tier (ring of stepped seating) around the pitch
-function createTier(startRadius, startHeight, rows, rowDepth, rowRise, color) {
-  // A side view of the tier, drawn as points (distance from centre, height)
+// ---------- Data: one object for each tier ----------
+const TIERS = [
+  { level: 1, name: 'Lower',  startRadius: 75,  startHeight: 1,  rows: 25, rowDepth: 0.8, rowRise: 0.4,  color: '#c0392b', sidePrice: 120, endPrice: 80 },
+  { level: 2, name: 'Middle', startRadius: 96,  startHeight: 14, rows: 15, rowDepth: 0.8, rowRise: 0.5,  color: '#2a4d9b', sidePrice: 150, endPrice: 100 },
+  { level: 3, name: 'Upper',  startRadius: 109, startHeight: 24, rows: 30, rowDepth: 0.8, rowRise: 0.55, color: '#b03a2e', sidePrice: 60,  endPrice: 40 },
+];
+
+// ---------- Side view of a tier (the steps) ----------
+function makeTierProfile(tier) {
   const points = [];
-  let r = startRadius;
-  let h = startHeight;
+  let r = tier.startRadius;
+  let h = tier.startHeight;
 
-  points.push(new THREE.Vector2(r, 0)); // bottom of the front wall
-  points.push(new THREE.Vector2(r, h)); // top of the front wall
+  points.push(new THREE.Vector2(r, 0)); // bottom of front wall
+  points.push(new THREE.Vector2(r, h)); // top of front wall
 
-  // Make the steps: go back one row, then up one row, again and again
-  for (let i = 0; i < rows; i++) {
-    r += rowDepth;
+  for (let i = 0; i < tier.rows; i++) {
+    r += tier.rowDepth;
     points.push(new THREE.Vector2(r, h)); // step back
-    h += rowRise;
+    h += tier.rowRise;
     points.push(new THREE.Vector2(r, h)); // step up
   }
 
   points.push(new THREE.Vector2(r + 1, h)); // walkway at the top
-  points.push(new THREE.Vector2(r + 1, 0)); // back wall down to the ground
-
-  // Spin that side view all the way round, like a pottery wheel
-  const geometry = new THREE.LatheGeometry(points, 128);
-  const material = new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide });
-  const tier = new THREE.Mesh(geometry, material);
-
-  tier.scale.z = OVAL; // squash the circle into an oval
-  return tier;
+  points.push(new THREE.Vector2(r + 1, 0)); // back wall
+  return points;
 }
 
-// Builds the whole stadium and gives it back as one group
+// ---------- Which stand is at this angle? ----------
+// 0° = South (nearest the camera), 90° = East, 180° = North, 270° = West
+function getStandName(angleDeg) {
+  if (angleDeg >= 315 || angleDeg < 45) return 'South Stand';
+  if (angleDeg < 135) return 'East Stand';
+  if (angleDeg < 225) return 'North Stand';
+  return 'West Stand';
+}
+
+// ---------- Build one section (one pizza slice) ----------
+function createSection(tier, index, points) {
+  const sliceSize = (Math.PI * 2) / SECTIONS_PER_TIER;  // size of one slice
+  const start = index * sliceSize + GAP / 2;            // where this slice starts
+
+  // LatheGeometry(points, smoothness, start angle, slice size)
+  const geometry = new THREE.LatheGeometry(points, 12, start, sliceSize - GAP);
+
+  // Work out the section's details
+  const centreAngle = (index + 0.5) * (360 / SECTIONS_PER_TIER);
+  const stand = getStandName(centreAngle);
+  const isSide = stand === 'South Stand' || stand === 'North Stand';
+  const isVIP = tier.level === 2 && (index === 0 || index === SECTIONS_PER_TIER - 1);
+
+  let price;
+  if (isVIP) price = 350;
+  else if (isSide) price = tier.sidePrice;
+  else price = tier.endPrice;
+
+  // Colour: VIP is gold; other sections alternate light and dark
+  const color = new THREE.Color(isVIP ? '#d4a017' : tier.color);
+  if (!isVIP && index % 2 === 1) color.offsetHSL(0, 0, 0.06);
+
+  const material = new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide });
+  const section = new THREE.Mesh(geometry, material);
+  section.scale.z = OVAL;
+
+  // Save the section's information inside the mesh (we'll use it for clicking)
+  const number = tier.level * 100 + index + 1; // e.g. 101, 215, 320
+  section.name = `Section ${number}`;
+  section.userData = {
+    number: number,
+    stand: isVIP ? 'VIP Box' : stand,
+    tier: tier.name,
+    price: price,
+  };
+
+  return section;
+}
+
+// ---------- Build the whole stadium ----------
 export function createStadium() {
   const stadium = new THREE.Group();
   stadium.name = 'stadium';
@@ -46,13 +94,25 @@ export function createStadium() {
   );
   apron.rotation.x = -Math.PI / 2;
   apron.scale.y = OVAL;
-  apron.position.y = -0.05; // just below the pitch
+  apron.position.y = -0.05;
   stadium.add(apron);
 
-  // Three tiers: (start distance, start height, rows, row depth, row height, colour)
-  stadium.add(createTier(75, 1, 25, 0.8, 0.4, '#c0392b'));   // lower tier (red)
-  stadium.add(createTier(96, 14, 15, 0.8, 0.5, '#2a4d9b'));  // middle tier (blue)
-  stadium.add(createTier(109, 24, 30, 0.8, 0.55, '#b03a2e')); // upper tier (red)
+  // Build every section of every tier
+  const sections = [];
+  for (const tier of TIERS) {
+    const points = makeTierProfile(tier);
+    for (let i = 0; i < SECTIONS_PER_TIER; i++) {
+      const section = createSection(tier, i, points);
+      stadium.add(section);
+      sections.push(section);
+    }
+  }
+
+  // Keep a list of all sections so we can click them later
+  stadium.userData.sections = sections;
+
+  // Print a table of all sections (open the browser console with F12 to see it)
+  console.table(sections.map((s) => s.userData));
 
   return stadium;
 }
