@@ -6,32 +6,31 @@ const OVAL = 52 / 75; // same oval shape as stadium.js
 const DAY = { sky: '#87ceeb', skyLight: 1.5, sun: 2, flood: 0, glow: 0.2 };
 const NIGHT = { sky: '#0b1026', skyLight: 0.15, sun: 0.1, flood: 4, glow: 3 };
 
-// ---------- Roof over the North Stand ----------
+// ---------- CHANGED: roof ring all the way around ----------
 function createRoof() {
   const roof = new THREE.Group();
   roof.name = 'roof';
 
   const metal = new THREE.MeshStandardMaterial({
-    color: '#e9ecef',
+    color: '#eef0f2',
     metalness: 0.3,
     roughness: 0.6,
     side: THREE.DoubleSide,
   });
 
-  // Side view of the roof: a sloped line from front edge to back edge
-  const points = [new THREE.Vector2(100, 47), new THREE.Vector2(137, 50)];
+  // Side view of the roof: a sloped line over the back rows of the upper tier
+  const points = [new THREE.Vector2(127, 47), new THREE.Vector2(137, 50)];
 
-  // Spin it only part of the way round (about 85°), centred on the North Stand
-  const start = Math.PI - 0.75;
-  const size = 1.5;
-  const sheet = new THREE.Mesh(new THREE.LatheGeometry(points, 48, start, size), metal);
-  sheet.scale.z = OVAL;
-  roof.add(sheet);
+  // Spin it all the way round (no start/size = full circle)
+  const ring = new THREE.Mesh(new THREE.LatheGeometry(points, 128), metal);
+  ring.scale.z = OVAL;
+  roof.add(ring);
 
-  // Pillars holding up the back of the roof
+  // 16 pillars around the back holding it up
   const pillarShape = new THREE.CylinderGeometry(0.6, 0.6, 50, 12);
-  for (let i = 0; i <= 5; i++) {
-    const angle = start + (i / 5) * size;
+  const PILLARS = 16;
+  for (let i = 0; i < PILLARS; i++) {
+    const angle = (i / PILLARS) * Math.PI * 2;
     const pillar = new THREE.Mesh(pillarShape, metal);
     pillar.position.set(137 * Math.sin(angle), 25, 137 * Math.cos(angle) * OVAL);
     roof.add(pillar);
@@ -86,7 +85,7 @@ export function setupAtmosphere(scene, renderer) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap; // soft edges
 
-  // NEW: fog - far-away things fade into the sky colour (starts at 450 m, full at 1000 m)
+  // Fog: far-away things fade into the sky colour (starts at 450 m, full at 1000 m)
   scene.fog = new THREE.Fog(DAY.sky, 450, 1000);
 
   // Soft light from the sky
@@ -124,7 +123,7 @@ export function setupAtmosphere(scene, renderer) {
   // ---------- Day / night switch ----------
   function applyMode(mode) {
     scene.background = new THREE.Color(mode.sky);
-    scene.fog.color.set(mode.sky); // NEW: fog matches the sky
+    scene.fog.color.set(mode.sky); // fog matches the sky
     skyLight.intensity = mode.skyLight;
     sun.intensity = mode.sun;
     floodlights.forEach((f) => {
