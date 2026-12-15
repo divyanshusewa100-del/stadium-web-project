@@ -1,13 +1,11 @@
+import { matchFromAddress } from './matches.js';
+
 const CURRENCY = 'NPR';
 
-// ---------- The match (demo data - change it to anything you like) ----------
-const MATCH = {
-  competition: 'Nepal Super League',
-  title: 'Kathmandu Derby',
-  teams: 'Himalayan Lions vs Valley Rangers',
-  date: 'Sat 20 Dec · 20:00',
-  venue: 'Grand Arena',
-};
+// ---------- The match you clicked on the home page ----------
+// matchFromAddress() reads ?match=... from the web address
+const MATCH = matchFromAddress();
+document.title = `${MATCH.home} vs ${MATCH.away} · AasanX`;
 
 // ---------- What each seat colour means ----------
 const LEGEND = [
@@ -81,10 +79,11 @@ export function createPanel() {
   function matchHTML() {
     return `
       <div class="panel-match">
+        <a href="/" style="display:inline-block; margin-bottom:10px; font-size:13px; font-weight:700; color:#1a9e8e; text-decoration:none">← Back to AasanX</a>
         <div class="panel-label">${MATCH.competition}</div>
         <div class="panel-title">${MATCH.title}</div>
-        <div class="panel-sub">${MATCH.teams}</div>
-        <div class="panel-sub">${MATCH.date} · ${MATCH.venue}</div>
+        <div class="panel-sub">${MATCH.home} vs ${MATCH.away}</div>
+        <div class="panel-sub">${MATCH.date} · ${MATCH.time} · Grand Arena</div>
       </div>
     `;
   }
