@@ -10,7 +10,13 @@ const SELECTED_GLOW = new THREE.Color('#777777');
 // Colour of the seat you choose
 const MY_SEAT_COLOR = new THREE.Color('#2ecc71'); // green
 
-export function setupSectionPicker(camera, renderer, sections) {
+// Camera flight settings
+const OVERVIEW_POSITION = new THREE.Vector3(0, 140, 200); // the starting "whole stadium" view
+const OVERVIEW_TARGET = new THREE.Vector3(0, 0, 0);       // looking at the centre spot
+const FLY_SPEED = 0.08;                                   // 0.01 = very slow, 0.2 = very fast
+const NEAREST_SEAT_RANGE = 1.5;                           // how far (metres) a "near miss" can be
+
+export function setupSectionPicker(camera, renderer, sections, controls) {
   const raycaster = new THREE.Raycaster(); // the invisible laser
   const mouse = new THREE.Vector2();       // mouse position for the laser
 
@@ -24,6 +30,78 @@ export function setupSectionPicker(camera, renderer, sections) {
   popup.id = 'section-popup';
   popup.hidden = true;
   document.body.appendChild(popup);
+
+  // ---------- "Back to stadium view" button ----------
+  const overviewButton = document.createElement('button');
+  overviewButton.id = 'overview-button';
+  overviewButton.textContent = '⟲ Stadium view';
+  overviewButton.onclick = () => {
+    selectSection(null);
+    flyTo(OVERVIEW_POSITION, OVERVIEW_TARGET);
+  };
+  document.body.appendChild(overviewButton);
+
+  // ---------- Camera flight ----------
+  let flight = null; // where the camera is flying to: { position, target }
+
+  function flyTo(position, target) {
+    flight = { position: position.clone(), target: target.clone() };
+  }
+
+  // Runs every frame: move the camera a little closer to its goal each time
+  function flightStep() {
+    if (flight) {
+      camera.position.lerp(flight.position, FLY_SPEED);
+      controls.target.lerp(flight.target, FLY_SPEED);
+      if (camera.position.distanceTo(flight.position) < 0.5) flight = null; // arrived
+    }
+    requestAnimationFrame(flightStep);
+  }
+  flightStep();
+
+  // ---------- Seat positions (worked out once, then remembered) ----------
+  function seatPositions(seatMesh) {
+    if (!seatMesh.userData.positions) {
+      const matrix = new THREE.Matrix4();
+      const list = [];
+      for (let i = 0; i < seatMesh.count; i++) {
+        seatMesh.getMatrixAt(i, matrix);
+        list.push(new THREE.Vector3().setFromMatrixPosition(matrix));
+      }
+      seatMesh.userData.positions = list;
+    }
+    return seatMesh.userData.positions;
+  }
+
+  // The middle point of all the seats in a section
+  function sectionCentre(section) {
+    const list = seatPositions(section.userData.seatMesh);
+    const centre = new THREE.Vector3();
+    list.forEach((p) => centre.add(p));
+    return centre.divideScalar(list.length);
+  }
+
+  // Fly to a spot in front of the section, looking at it from the pitch side
+  function flyToSection(section) {
+    const centre = sectionCentre(section);
+    const cameraSpot = new THREE.Vector3(centre.x * 0.65, centre.y + 10, centre.z * 0.65);
+    flyTo(cameraSpot, centre);
+  }
+
+  // Find the seat closest to a point (for clicks that land just next to a chair)
+  function nearestSeat(seatMesh, point) {
+    const list = seatPositions(seatMesh);
+    let bestIndex = null;
+    let bestDistance = NEAREST_SEAT_RANGE;
+    list.forEach((p, i) => {
+      const d = p.distanceTo(point);
+      if (d < bestDistance) {
+        bestDistance = d;
+        bestIndex = i;
+      }
+    });
+    return bestIndex;
+  }
 
   // ---------- Aim the laser from the camera through the mouse ----------
   function aimLaser(event) {
@@ -42,17 +120,23 @@ export function setupSectionPicker(camera, renderer, sections) {
   function findSeat() {
     if (!selected) return null;
 
-    const seatHits = raycaster.intersectObject(selected.userData.seatMesh);
-    if (seatHits.length === 0) return null;
-
-    // Make sure another section isn't in front of the seat
+    const seatMesh = selected.userData.seatMesh;
     const sectionHits = raycaster.intersectObjects(sections);
-    const blocked =
-      sectionHits.length > 0 &&
-      sectionHits[0].object !== selected &&
-      sectionHits[0].distance < seatHits[0].distance;
+    const front = sectionHits[0]; // the closest section the laser hits
 
-    return blocked ? null : seatHits[0].instanceId; // instanceId = which copy was hit
+    // 1. Did the laser hit a chair directly?
+    const seatHits = raycaster.intersectObject(seatMesh);
+    if (seatHits.length > 0) {
+      const blocked = front && front.object !== selected && front.distance < seatHits[0].distance;
+      if (!blocked) return seatHits[0].instanceId;
+    }
+
+    // 2. Missed the chair but hit the steps of this section? Pick the nearest seat
+    if (front && front.object === selected) {
+      return nearestSeat(seatMesh, front.point);
+    }
+
+    return null;
   }
 
   // ---------- Section glow ----------
@@ -83,7 +167,7 @@ export function setupSectionPicker(camera, renderer, sections) {
       <div class="popup-sub">${info.tier} tier · Section ${info.number}</div>
       <div class="popup-sub">● ${info.availableSeats} of ${info.totalSeats} seats left</div>
       <div class="popup-price">${CURRENCY} ${info.price.toLocaleString()}</div>
-      <div class="popup-sub">Zoom in and click a seat to choose it</div>
+      <div class="popup-sub">Click a seat to choose it</div>
     `;
   }
 
@@ -106,7 +190,6 @@ export function setupSectionPicker(camera, renderer, sections) {
   // ---------- Choosing a seat ----------
   function clearChosenSeat() {
     if (!chosenSeat) return;
-    // Put the seat back to its original colour
     chosenSeat.mesh.setColorAt(chosenSeat.index, chosenSeat.originalColor);
     chosenSeat.mesh.instanceColor.needsUpdate = true;
     chosenSeat = null;
@@ -119,11 +202,10 @@ export function setupSectionPicker(camera, renderer, sections) {
     if (seat.status === 'available') {
       clearChosenSeat(); // only one seat at a time (for now)
 
-      // Remember the seat's colour, then paint it green
       const originalColor = new THREE.Color();
       seatMesh.getColorAt(index, originalColor);
       seatMesh.setColorAt(index, MY_SEAT_COLOR);
-      seatMesh.instanceColor.needsUpdate = true; // tell Three.js the colours changed
+      seatMesh.instanceColor.needsUpdate = true;
 
       chosenSeat = { mesh: seatMesh, index, originalColor };
     }
@@ -132,16 +214,22 @@ export function setupSectionPicker(camera, renderer, sections) {
   }
 
   // ---------- Choosing a section ----------
-  function selectSection(section, x, y) {
-    if (section !== selected) clearChosenSeat(); // new section = forget the old seat
+  function selectSection(section) {
+    if (section !== selected) clearChosenSeat();
 
+    const isNew = section && section !== selected;
     const old = selected;
     selected = section;
     paint(old);
     paint(selected);
 
-    if (section) openPopup(sectionPopupHTML(section.userData), x, y);
-    else popup.hidden = true;
+    if (section) {
+      if (isNew) flyToSection(section); // fly in to the new section
+      // Show the section popup at the top middle of the screen
+      openPopup(sectionPopupHTML(section.userData), window.innerWidth / 2, 200);
+    } else {
+      popup.hidden = true;
+    }
   }
 
   // ---------- Listen to the mouse ----------
@@ -170,6 +258,7 @@ export function setupSectionPicker(camera, renderer, sections) {
   canvas.addEventListener('pointerdown', (event) => {
     downX = event.clientX;
     downY = event.clientY;
+    flight = null; // if the user grabs the camera, stop any flight
   });
 
   canvas.addEventListener('pointerup', (event) => {
@@ -186,6 +275,6 @@ export function setupSectionPicker(camera, renderer, sections) {
     }
 
     // 2. Otherwise, did we click a section (or empty space)?
-    selectSection(findSection(), event.clientX, event.clientY);
+    selectSection(findSection());
   });
 }

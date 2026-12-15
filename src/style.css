@@ -10,7 +10,7 @@ canvas {
 /* ---------- Section popup ---------- */
 #section-popup {
   position: fixed;
-  transform: translate(-50%, calc(-100% - 16px)); /* sit just above the mouse */
+  transform: translate(-50%, calc(-100% - 16px)); /* sit just above the point */
   background: #ffffff;
   color: #111111;
   border-radius: 12px;
@@ -58,4 +58,25 @@ canvas {
   font-size: 18px;
   color: #888888;
   cursor: pointer;
+}
+
+/* ---------- "Stadium view" button (top left) ---------- */
+#overview-button {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #111111;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+}
+
+#overview-button:hover {
+  background: #f0f0f0;
 }

@@ -12,14 +12,14 @@ scene.background = new THREE.Color('#87ceeb'); // sky blue
 const camera = new THREE.PerspectiveCamera(
   60,
   window.innerWidth / window.innerHeight,
-  1,    // CHANGED: nearest distance (was 0.1) - stops flickering lines on the pitch
+  1,    // nearest distance - stops flickering lines on the pitch
   1000  // furthest distance
 );
 camera.position.set(0, 140, 200); // x = side, y = height, z = distance
 
 // ---------- 3. Renderer ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // NEW: sharp on high-resolution screens
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // sharp on high-resolution screens
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.querySelector('#app').appendChild(renderer.domElement);
 
@@ -42,7 +42,7 @@ const ground = new THREE.Mesh(
   new THREE.MeshStandardMaterial({ color: '#555555' })
 );
 ground.rotation.x = -Math.PI / 2; // lay it flat
-ground.position.y = -0.3;         // CHANGED: a bit lower, so it never flickers with the grass
+ground.position.y = -0.3;         // a bit lower, so it never flickers with the grass
 scene.add(ground);
 
 // ---------- 7. The pitch (105 m long, 68 m wide, like a real one) ----------
@@ -95,8 +95,8 @@ scene.add(spot);
 const stadium = createStadium();
 scene.add(stadium);
 
-// Make the sections hoverable and clickable
-setupSectionPicker(camera, renderer, stadium.userData.sections);
+// Make sections and seats clickable (CHANGED: we also pass the controls, so it can fly the camera)
+setupSectionPicker(camera, renderer, stadium.userData.sections, controls);
 
 // ---------- 10. Animation loop ----------
 renderer.setAnimationLoop(() => {
