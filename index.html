@@ -4,10 +4,90 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>stadium-web-project</title>
+    <title>AasanX · Pick your stadium seat in 3D</title>
+    <meta name="description" content="AasanX: a demo stadium ticketing website where you choose your seat in 3D." />
   </head>
   <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.js"></script>
+    <!-- ===== Top bar ===== -->
+    <header class="topbar">
+      <a href="/" class="logo">Aasan<span>X</span></a>
+      <nav class="nav">
+        <a href="#matches">Matches</a>
+        <a href="#how">How it works</a>
+        <a href="#stadium">The stadium</a>
+        <a href="/tickets.html" class="nav-button">Buy tickets</a>
+      </nav>
+    </header>
+
+    <!-- ===== Hero banner ===== -->
+    <section class="hero">
+      <div class="hero-content">
+        <p class="hero-label">Grand Arena · Nepal Super League 2026/27</p>
+        <h1>Pick your seat in 3D before you buy</h1>
+        <p class="hero-text">
+          Fly around the stadium, choose any block, tap a seat and see the exact view
+          of the pitch from that seat.
+        </p>
+        <div class="hero-buttons">
+          <a href="/tickets.html" class="button primary">🎟 Buy tickets</a>
+          <a href="#matches" class="button secondary">See upcoming matches</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Upcoming matches (filled in by home.js) ===== -->
+    <section id="matches" class="section">
+      <h2>Upcoming matches</h2>
+      <p class="section-text">Choose a match, then pick your seat in the 3D stadium.</p>
+      <div id="match-list" class="match-list"></div>
+    </section>
+
+    <!-- ===== How it works ===== -->
+    <section id="how" class="section light">
+      <h2>How it works</h2>
+      <div class="steps">
+        <div class="step">
+          <div class="step-number">1</div>
+          <div>
+            <h3>Pick a block</h3>
+            <p>Spin around the stadium and click any stand, or a glass VIP skybox.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-number">2</div>
+          <div>
+            <h3>Tap a seat</h3>
+            <p>The camera flies in close. Grey seats are taken, coloured seats are free.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-number">3</div>
+          <div>
+            <h3>See your view</h3>
+            <p>Your ticket shows a picture of the pitch from your seat, or fly in and look around.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== About the stadium ===== -->
+    <section id="stadium" class="section">
+      <h2>Grand Arena</h2>
+      <div class="facts">
+        <div class="fact"><div class="fact-number">60,000+</div><div>seats</div></div>
+        <div class="fact"><div class="fact-number">3</div><div>tiers</div></div>
+        <div class="fact"><div class="fact-number">24</div><div>VIP skyboxes</div></div>
+        <div class="fact"><div class="fact-number">4</div><div>floodlight towers</div></div>
+      </div>
+      <a href="/tickets.html" class="button primary center">Explore the stadium in 3D</a>
+    </section>
+
+    <!-- ===== Footer ===== -->
+    <footer class="footer">
+      <p><strong>Demo project.</strong> AasanX is not a real ticket seller and Grand Arena is not a real stadium. No tickets are sold and no payments are taken.</p>
+      <p>AasanX · Built with Three.js and Vite.</p>
+    </footer>
+
+    <script type="module" src="/src/home.js"></script>
   </body>
 </html>
