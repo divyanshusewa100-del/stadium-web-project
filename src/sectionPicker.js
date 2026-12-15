@@ -16,7 +16,14 @@ const OVERVIEW_TARGET = new THREE.Vector3(0, 0, 0);       // looking at the cent
 const FLY_SPEED = 0.08;                                   // 0.01 = very slow, 0.2 = very fast
 const NEAREST_SEAT_RANGE = 1.5;                           // how far (metres) a "near miss" can be
 
-// NEW: what each seat colour means (shown in the legend)
+// NEW: seat view settings
+const NORMAL_MIN_DISTANCE = 20; // normal closest zoom (same as main.js)
+const SEAT_VIEW_MIN_DISTANCE = 0.5; // in seat view, the camera can be very close to its target
+const EYE_HEIGHT = 1.2;         // a sitting person's eyes are about 1.2 m above the seat
+const LOOK_DISTANCE = 2;        // the camera turns around a point 2 m in front (like turning your head)
+const PITCH_CENTRE = new THREE.Vector3(0, 0, 0);
+
+// What each seat colour means (shown in the legend)
 const LEGEND = [
   { color: '#c0392b', label: 'Available: Lower & Upper' },
   { color: '#2a4d9b', label: 'Available: Middle' },
@@ -40,7 +47,7 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
   popup.hidden = true;
   document.body.appendChild(popup);
 
-  // ---------- NEW: colour legend (bottom left) ----------
+  // ---------- Colour legend (bottom left) ----------
   const legend = document.createElement('div');
   legend.id = 'seat-legend';
   legend.innerHTML =
@@ -65,10 +72,12 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
   document.body.appendChild(overviewButton);
 
   // ---------- Camera flight ----------
-  let flight = null; // where the camera is flying to: { position, target }
+  let flight = null; // where the camera is flying to: { position, target, onArrive }
 
-  function flyTo(position, target) {
-    flight = { position: position.clone(), target: target.clone() };
+  // NEW: onArrive runs when the camera gets there.
+  // By default it puts the normal zoom limit back (in case we were in seat view).
+  function flyTo(position, target, onArrive = () => (controls.minDistance = NORMAL_MIN_DISTANCE)) {
+    flight = { position: position.clone(), target: target.clone(), onArrive };
   }
 
   // Runs every frame: move the camera a little closer to its goal each time
@@ -76,7 +85,12 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
     if (flight) {
       camera.position.lerp(flight.position, FLY_SPEED);
       controls.target.lerp(flight.target, FLY_SPEED);
-      if (camera.position.distanceTo(flight.position) < 0.5) flight = null; // arrived
+
+      if (camera.position.distanceTo(flight.position) < 0.05) {
+        const done = flight.onArrive;
+        flight = null; // arrived
+        if (done) done();
+      }
     }
     requestAnimationFrame(flightStep);
   }
@@ -109,6 +123,22 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
     const centre = sectionCentre(section);
     const cameraSpot = new THREE.Vector3(centre.x * 0.65, centre.y + 10, centre.z * 0.65);
     flyTo(cameraSpot, centre);
+  }
+
+  // NEW: fly into a seat and look at the pitch
+  function flyToSeatView(seatMesh, index) {
+    const seatSpot = seatPositions(seatMesh)[index];
+
+    // Where your eyes would be
+    const eye = seatSpot.clone();
+    eye.y += EYE_HEIGHT;
+
+    // A point a little in front of you, in the direction of the pitch
+    const direction = PITCH_CENTRE.clone().sub(eye).normalize();
+    const lookPoint = eye.clone().add(direction.multiplyScalar(LOOK_DISTANCE));
+
+    controls.minDistance = SEAT_VIEW_MIN_DISTANCE; // allow the camera to get this close
+    flyTo(eye, lookPoint, null); // null = keep the small zoom limit when we arrive
   }
 
   // Find the seat closest to a point (for clicks that land just next to a chair)
@@ -174,16 +204,23 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
   }
 
   // ---------- Popup ----------
-  function openPopup(html, x, y) {
+  // NEW: "actions" connects buttons inside the popup to functions
+  function openPopup(html, x, y, actions = {}) {
     popup.innerHTML = html;
     popup.style.left = x + 'px';
     popup.style.top = y + 'px';
     popup.hidden = false;
     popup.querySelector('.popup-close').onclick = () => (popup.hidden = true);
 
-    // NEW: replay the pop-in animation every time the popup opens
+    // Connect each button that has a data-action="..." to its function
+    for (const name in actions) {
+      const button = popup.querySelector(`[data-action="${name}"]`);
+      if (button) button.onclick = actions[name];
+    }
+
+    // Replay the pop-in animation every time the popup opens
     popup.classList.remove('pop');
-    void popup.offsetWidth; // tiny trick: makes the browser "forget" the old animation
+    void popup.offsetWidth;
     popup.classList.add('pop');
   }
 
@@ -202,16 +239,33 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
   function seatPopupHTML(section, seat) {
     const info = section.userData;
     const isTaken = seat.status === 'taken';
-    const priceLine = isTaken
+
+    // Only available seats get a price and the "view" button
+    const extra = isTaken
       ? ''
-      : `<div class="popup-price">${CURRENCY} ${info.price.toLocaleString()}</div>`;
+      : `<div class="popup-price">${CURRENCY} ${info.price.toLocaleString()}</div>
+         <button class="popup-button" data-action="view">👁 View from this seat</button>`;
 
     return `
       <button class="popup-close" aria-label="Close">×</button>
       <div class="popup-label">Row ${seat.row} · Seat ${seat.seat}</div>
       <div class="popup-title">${isTaken ? 'Taken' : 'Available'}</div>
       <div class="popup-sub">${info.stand} · ${info.tier} tier · Section ${info.number}</div>
-      ${priceLine}
+      ${extra}
+    `;
+  }
+
+  // NEW: the popup shown while you're "sitting" in the seat
+  function seatViewHTML(section, seat) {
+    const info = section.userData;
+    return `
+      <button class="popup-close" aria-label="Close">×</button>
+      <div class="popup-label">Your view from</div>
+      <div class="popup-title">Row ${seat.row} · Seat ${seat.seat}</div>
+      <div class="popup-sub">${info.stand} · ${info.tier} tier · Section ${info.number}</div>
+      <div class="popup-price">${CURRENCY} ${info.price.toLocaleString()}</div>
+      <div class="popup-sub">Drag to look around</div>
+      <button class="popup-button" data-action="back">↩ Back to section</button>
     `;
   }
 
@@ -224,7 +278,8 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
   }
 
   function chooseSeat(index, x, y) {
-    const seatMesh = selected.userData.seatMesh;
+    const section = selected;
+    const seatMesh = section.userData.seatMesh;
     const seat = seatMesh.userData.seats[index]; // row, seat number and status
 
     if (seat.status === 'available') {
@@ -238,7 +293,19 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
       chosenSeat = { mesh: seatMesh, index, originalColor };
     }
 
-    openPopup(seatPopupHTML(selected, seat), x, y);
+    openPopup(seatPopupHTML(section, seat), x, y, {
+      // NEW: what the "View from this seat" button does
+      view: () => {
+        flyToSeatView(seatMesh, index);
+        // Show the seat-view popup at the bottom middle of the screen
+        openPopup(seatViewHTML(section, seat), window.innerWidth / 2, window.innerHeight - 30, {
+          back: () => {
+            flyToSection(section);
+            openPopup(sectionPopupHTML(section.userData), window.innerWidth / 2, 200);
+          },
+        });
+      },
+    });
   }
 
   // ---------- Choosing a section ----------
@@ -286,7 +353,13 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
   canvas.addEventListener('pointerdown', (event) => {
     downX = event.clientX;
     downY = event.clientY;
-    flight = null; // if the user grabs the camera, stop any flight
+
+    // If the user grabs the camera, stop any flight (and finish its job first)
+    if (flight) {
+      const done = flight.onArrive;
+      flight = null;
+      if (done) done();
+    }
   });
 
   canvas.addEventListener('pointerup', (event) => {

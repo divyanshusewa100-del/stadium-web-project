@@ -24,7 +24,7 @@ canvas {
   display: none;
 }
 
-/* NEW: the popup fades in and slides up a little */
+/* The popup fades in and slides up a little */
 @keyframes popup-in {
   from {
     opacity: 0;
@@ -76,6 +76,27 @@ canvas {
   cursor: pointer;
 }
 
+/* NEW: dark buttons inside the popup ("View from this seat", "Back to section") */
+.popup-button {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background: #111111;
+  color: #ffffff;
+  font-family: system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.popup-button:hover {
+  background: #333333;
+}
+
 /* ---------- Buttons on top of the 3D view ---------- */
 #overview-button,
 #daynight-button {
@@ -91,7 +112,7 @@ canvas {
   font-weight: 600;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
   cursor: pointer;
-  transition: transform 0.15s ease, background 0.15s ease; /* NEW: smooth hover */
+  transition: transform 0.15s ease, background 0.15s ease;
 }
 
 #overview-button {
@@ -105,10 +126,10 @@ canvas {
 #overview-button:hover,
 #daynight-button:hover {
   background: #f0f0f0;
-  transform: translateY(-1px); /* NEW: lifts slightly on hover */
+  transform: translateY(-1px);
 }
 
-/* ---------- NEW: Seat colour legend (bottom left) ---------- */
+/* ---------- Seat colour legend (bottom left) ---------- */
 #seat-legend {
   position: fixed;
   bottom: 16px;
