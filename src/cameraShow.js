@@ -1,3 +1,4 @@
+
 // ---------- Settings ----------
 const INTRO_SECONDS = 8;    // how long the opening flyover takes
 const IDLE_SECONDS = 10;    // start auto-rotating after this many seconds of no touching

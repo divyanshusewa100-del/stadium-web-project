@@ -38,13 +38,13 @@ controls.maxDistance = 400;                    // furthest zoom
 scene.add(createSurroundings()); // park, trees, paths
 scene.add(createPitch());        // striped grass, lines, goals
 
-const stadium = createStadium(); // tiers, sections, seats
+const stadium = createStadium(); // tiers, sections, seats, skyboxes
 scene.add(stadium);
 
 scene.add(createScoreboard());   // scoreboard on the roof
 
 // ---------- 6. Interaction ----------
-// CHANGED: we also pass the scene, so it can take view-preview photos
+// We also pass the scene, so it can take view-preview photos
 setupSectionPicker(camera, renderer, stadium.userData.sections, controls, scene);
 setupCameraShow(camera, controls, renderer); // intro and auto-rotate
 

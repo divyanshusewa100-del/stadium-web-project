@@ -15,7 +15,7 @@ const LEGEND = [
   { color: '#2a4d9b', label: 'Available: Middle' },
   { color: '#d4a017', label: 'Available: VIP Box' },
   { color: '#7b4a2e', label: 'Available: Skybox (leather)' },
-  { color: '#f2f2f2', label: 'Available: Mosaic letters' }, // NEW
+  { color: '#f2f2f2', label: 'Available: Mosaic letters' },
   { color: '#4a4a4a', label: 'Taken' },
   { color: '#2ecc71', label: 'Your seat' },
 ];
@@ -123,30 +123,35 @@ export function createPanel() {
       `);
     },
 
-    // A block (section) or skybox is chosen
-    showSection(info) {
+    // A block (section) or skybox is chosen - with a close-up button
+    showSection(info, actions) {
       const heading = info.isSkybox ? titleOf(info) : info.stand;
       const details = info.isSkybox
         ? `${placeOf(info)} · Gate ${gateFor(info)}`
         : `${info.tier} tier · Block ${info.number} · Gate ${gateFor(info)}`;
       const hint = info.isSkybox ? 'Now tap a leather armchair to choose it.' : 'Now tap a seat to choose it.';
 
-      render(`
+      render(
+        `
         <div class="panel-step">Step 2 of 3</div>
         <div class="panel-heading">${heading}</div>
         <div class="panel-sub">${details}</div>
         <div class="panel-sub">● ${info.availableSeats} of ${info.totalSeats} seats left</div>
         <div class="panel-price">${money(info.price)}</div>
         <div class="panel-hint">${hint}</div>
-      `);
+        <button class="panel-button secondary" data-action="closeup">🔍 Close-up of the seats</button>
+      `,
+        actions
+      );
     },
 
-    // An available seat is chosen - show it as a ticket with a view preview
+    // An available seat is chosen - ticket with view preview and buttons
     showSeat(info, seat, preview, actions) {
       render(
         `
         <div class="panel-step">Step 3 of 3 · Your ticket</div>
         ${ticketHTML(info, seat, preview)}
+        <button class="panel-button secondary" data-action="closeup">🔍 Close-up of this seat</button>
         <button class="panel-button secondary" data-action="view">👁 Fly into this seat</button>
         <button class="panel-button" data-action="book">Book this seat</button>
       `,

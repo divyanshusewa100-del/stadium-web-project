@@ -6,7 +6,7 @@ const OVAL = 52 / 75; // same oval shape as stadium.js
 const DAY = { sky: '#87ceeb', skyLight: 1.5, sun: 2, flood: 0, glow: 0.2 };
 const NIGHT = { sky: '#0b1026', skyLight: 0.15, sun: 0.1, flood: 4, glow: 3 };
 
-// ---------- CHANGED: roof ring all the way around ----------
+// ---------- Roof ring all the way around ----------
 function createRoof() {
   const roof = new THREE.Group();
   roof.name = 'roof';
@@ -83,7 +83,7 @@ function createFloodlights() {
 export function setupAtmosphere(scene, renderer) {
   // Turn on shadows
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap; // soft edges
+  renderer.shadowMap.type = THREE.PCFShadowMap; // smooth shadow edges
 
   // Fog: far-away things fade into the sky colour (starts at 450 m, full at 1000 m)
   scene.fog = new THREE.Fog(DAY.sky, 450, 1000);

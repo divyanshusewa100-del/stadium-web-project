@@ -1,3 +1,4 @@
+
 import * as THREE from 'three';
 
 // Size of the preview picture (pixels)

@@ -19,11 +19,11 @@ const TIERS = [
   { level: 3, name: 'Upper',  startRadius: 109, startHeight: 27, rows: 30, rowDepth: 0.8, rowRise: 0.55, color: '#b03a2e', sidePrice: 800,  endPrice: 500 },
 ];
 
-// ---------- NEW: seat mosaics (words spelled with seat colours) ----------
+// ---------- Seat mosaics (words spelled with seat colours) ----------
 // centre = which direction (0 = South, 90 = East, 180 = North, 270 = West)
 // width  = how many degrees around the stadium the word covers
+// NEPAL removed - only GRAND ARENA in the South Stand
 const MOSAICS = [
-  { text: 'NEPAL', tier: 1, centre: 180, width: 80, color: '#f2f2f2' },
   { text: 'GRAND ARENA', tier: 1, centre: 0, width: 90, color: '#f2f2f2' },
 ];
 
@@ -83,7 +83,7 @@ function mosaicColor(level, angleDeg, row, rows) {
   return null;
 }
 
-// ---------- CHANGED: the shape of ONE seat - a curved plastic bucket seat ----------
+// ---------- The shape of ONE seat - a curved plastic bucket seat ----------
 // We draw the seat's SIDE outline, then stretch it sideways (like a cookie cutter)
 function createSeatShape() {
   const side = new THREE.Shape();
@@ -151,7 +151,7 @@ function createSeats(tier, index, seatColor) {
   // Step 1: work out where every seat goes (and its colour)
   const positions = [];
   const seatInfo = [];
-  const colors = []; // NEW: each seat's own colour (normal or mosaic)
+  const colors = []; // each seat's own colour (normal or mosaic)
 
   for (let row = 0; row < tier.rows; row++) {
     const r = tier.startRadius + (row + 0.5) * tier.rowDepth; // middle of this step
@@ -173,7 +173,7 @@ function createSeats(tier, index, seatColor) {
         status: Math.random() < TAKEN_CHANCE ? 'taken' : 'available',
       });
 
-      // NEW: is this seat part of a mosaic word?
+      // Is this seat part of a mosaic word?
       const angleDeg = THREE.MathUtils.radToDeg(angle);
       colors.push(mosaicColor(tier.level, angleDeg, row, tier.rows) || seatColor);
     }

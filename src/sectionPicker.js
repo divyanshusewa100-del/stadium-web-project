@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createPanel } from './panel.js';
-import { createViewPreview } from './viewPreview.js'; // NEW: takes the view photo
+import { createViewPreview } from './viewPreview.js';
 
 const CURRENCY = 'NPR'; // used in the hover tooltip
 
@@ -18,14 +18,20 @@ const OVERVIEW_TARGET = new THREE.Vector3(0, 0, 0);       // looking at the cent
 const FLY_SPEED = 0.08;                                   // 0.01 = very slow, 0.2 = very fast
 const NEAREST_SEAT_RANGE = 1.5;                           // how far (metres) a "near miss" can be
 
+// Zoom limits (how close the camera may get to what it's looking at)
+const NORMAL_MIN_DISTANCE = 20;     // whole-stadium view (same as main.js)
+const SECTION_MIN_DISTANCE = 2;     // when a block is chosen, you can zoom right in
+const SEAT_VIEW_MIN_DISTANCE = 0.5; // sitting in the seat
+
 // Seat view settings
-const NORMAL_MIN_DISTANCE = 20;     // normal closest zoom (same as main.js)
-const SEAT_VIEW_MIN_DISTANCE = 0.5; // in seat view, the camera can be very close to its target
 const EYE_HEIGHT = 1.2;             // a sitting person's eyes are about 1.2 m above the seat
 const LOOK_DISTANCE = 2;            // turn around a point 2 m in front (like turning your head)
 const PITCH_CENTRE = new THREE.Vector3(0, 0, 0);
 
-// CHANGED: we now also receive the scene (needed to take the preview photo)
+// Close-up distances
+const SECTION_CLOSEUP_DISTANCE = 8; // metres in front of the block
+const SEAT_CLOSEUP_DISTANCE = 2.5;  // metres in front of a seat
+
 export function setupSectionPicker(camera, renderer, sections, controls, scene) {
   const raycaster = new THREE.Raycaster(); // the invisible laser
   const mouse = new THREE.Vector2();       // mouse position for the laser
@@ -39,7 +45,7 @@ export function setupSectionPicker(camera, renderer, sections, controls, scene) 
   const panel = createPanel();
   panel.showStart();
 
-  // ---------- NEW: the photo taker for view previews ----------
+  // ---------- The photo taker for view previews ----------
   const capturePreview = createViewPreview(renderer, scene, camera);
 
   // ---------- Small tooltip that follows the mouse ----------
@@ -54,7 +60,7 @@ export function setupSectionPicker(camera, renderer, sections, controls, scene) 
   overviewButton.textContent = '⟲ Stadium view';
   overviewButton.onclick = () => {
     selectSection(null);
-    flyTo(OVERVIEW_POSITION, OVERVIEW_TARGET);
+    flyTo(OVERVIEW_POSITION, OVERVIEW_TARGET); // normal 20 m limit comes back on arrival
   };
   document.body.appendChild(overviewButton);
 
@@ -62,10 +68,13 @@ export function setupSectionPicker(camera, renderer, sections, controls, scene) 
   let flight = null; // where the camera is flying to: { position, target, onArrive }
 
   // onArrive runs when the camera gets there.
-  // By default it puts the normal zoom limit back (in case we were in seat view).
+  // By default it puts the normal zoom limit back.
   function flyTo(position, target, onArrive = () => (controls.minDistance = NORMAL_MIN_DISTANCE)) {
     flight = { position: position.clone(), target: target.clone(), onArrive };
   }
+
+  // Used when arriving at a block or a close-up: allow zooming right in
+  const allowCloseZoom = () => (controls.minDistance = SECTION_MIN_DISTANCE);
 
   // Runs every frame: move the camera a little closer to its goal each time
   function flightStep() {
@@ -105,14 +114,38 @@ export function setupSectionPicker(camera, renderer, sections, controls, scene) 
     return centre.divideScalar(list.length);
   }
 
+  // A flat direction (no up/down) from a point towards the pitch
+  function towardPitch(point) {
+    return PITCH_CENTRE.clone().sub(point).setY(0).normalize();
+  }
+
   // Fly to a spot in front of the section, looking at it from the pitch side
   function flyToSection(section) {
     const centre = sectionCentre(section);
     const cameraSpot = new THREE.Vector3(centre.x * 0.65, centre.y + 10, centre.z * 0.65);
-    flyTo(cameraSpot, centre);
+    flyTo(cameraSpot, centre, allowCloseZoom);
   }
 
-  // NEW: where your eyes would be in a seat, and a point just in front of you
+  // Fly very close to the middle of the block
+  function flyToSectionCloseUp(section) {
+    const centre = sectionCentre(section);
+    const cameraSpot = centre.clone().add(towardPitch(centre).multiplyScalar(SECTION_CLOSEUP_DISTANCE));
+    cameraSpot.y += 3; // a little above the seats, looking slightly down
+    flyTo(cameraSpot, centre, allowCloseZoom);
+  }
+
+  // Fly very close to one seat
+  function flyToSeatCloseUp(seatMesh, index) {
+    const seatSpot = seatPositions(seatMesh)[index];
+    const target = seatSpot.clone();
+    target.y += 0.5; // look at the middle of the seat
+
+    const cameraSpot = seatSpot.clone().add(towardPitch(seatSpot).multiplyScalar(SEAT_CLOSEUP_DISTANCE));
+    cameraSpot.y += 1.5;
+    flyTo(cameraSpot, target, allowCloseZoom);
+  }
+
+  // Where your eyes would be in a seat, and a point just in front of you
   function seatEye(seatMesh, index) {
     const eye = seatPositions(seatMesh)[index].clone();
     eye.y += EYE_HEIGHT;
@@ -191,7 +224,7 @@ export function setupSectionPicker(camera, renderer, sections, controls, scene) 
     if (section) section.material.emissive.copy(glowFor(section));
   }
 
-  // ---------- CHANGED: show the chosen seat as a ticket with a view photo ----------
+  // ---------- Show the chosen seat as a ticket with a view photo ----------
   function showChosenSeat(section, seatMesh, index) {
     const info = section.userData;
     const seat = seatMesh.userData.seats[index];
@@ -201,6 +234,7 @@ export function setupSectionPicker(camera, renderer, sections, controls, scene) 
     const preview = capturePreview(eye, PITCH_CENTRE);
 
     panel.showSeat(info, seat, preview, {
+      closeup: () => flyToSeatCloseUp(seatMesh, index),
       view: () => showSeatView(section, seatMesh, index, preview),
       book: () => panel.showBooked(info, seat, preview),
     });
@@ -215,7 +249,7 @@ export function setupSectionPicker(camera, renderer, sections, controls, scene) 
 
     panel.showSeatView(info, seat, {
       back: () => {
-        flyToSection(section);
+        flyToSeatCloseUp(seatMesh, index); // back to the close-up of your seat
         showChosenSeat(section, seatMesh, index);
       },
       book: () => panel.showBooked(info, seat, preview),
@@ -234,6 +268,9 @@ export function setupSectionPicker(camera, renderer, sections, controls, scene) 
     const section = selected;
     const seatMesh = section.userData.seatMesh;
     const seat = seatMesh.userData.seats[index]; // row, seat number and status
+
+    // Always fly in close to the seat you clicked
+    flyToSeatCloseUp(seatMesh, index);
 
     // Taken? Just tell the user
     if (seat.status === 'taken') {
@@ -266,7 +303,9 @@ export function setupSectionPicker(camera, renderer, sections, controls, scene) 
 
     if (section) {
       flyToSection(section);
-      panel.showSection(section.userData);
+      panel.showSection(section.userData, {
+        closeup: () => flyToSectionCloseUp(section),
+      });
     } else {
       panel.showStart();
     }

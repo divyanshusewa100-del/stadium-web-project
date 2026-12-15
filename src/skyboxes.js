@@ -60,13 +60,13 @@ function createSkybox(i) {
   box.rotation.y = Math.atan2(-x, -z); // face the pitch
 
   // Walls, floor and roof
-  addPart(box, WIDTH, 0.2, DEPTH, 0, -0.1, 0, wallMaterial);                 // floor
+  addPart(box, WIDTH, 0.2, DEPTH, 0, -0.1, 0, wallMaterial);                        // floor
   addPart(box, WIDTH + 0.4, 0.3, DEPTH + 0.6, 0, HEIGHT + 0.15, 0.3, wallMaterial); // roof (sticks out a bit)
-  addPart(box, WIDTH, HEIGHT, 0.2, 0, HEIGHT / 2, -DEPTH / 2, woodMaterial); // back wall (warm wood)
-  addPart(box, 0.2, HEIGHT, DEPTH, -WIDTH / 2, HEIGHT / 2, 0, wallMaterial); // left wall
-  addPart(box, 0.2, HEIGHT, DEPTH, WIDTH / 2, HEIGHT / 2, 0, wallMaterial);  // right wall
-  addPart(box, WIDTH - 0.4, 0.35, 1.3, 0, 0.175, -0.85, woodMaterial);       // step for the back row
-  addPart(box, WIDTH, 0.6, 0.25, 0, 0.3, DEPTH / 2, frameMaterial);          // dark frame under the glass
+  addPart(box, WIDTH, HEIGHT, 0.2, 0, HEIGHT / 2, -DEPTH / 2, woodMaterial);        // back wall (warm wood)
+  addPart(box, 0.2, HEIGHT, DEPTH, -WIDTH / 2, HEIGHT / 2, 0, wallMaterial);        // left wall
+  addPart(box, 0.2, HEIGHT, DEPTH, WIDTH / 2, HEIGHT / 2, 0, wallMaterial);         // right wall
+  addPart(box, WIDTH - 0.4, 0.35, 1.3, 0, 0.175, -0.85, woodMaterial);              // step for the back row
+  addPart(box, WIDTH, 0.6, 0.25, 0, 0.3, DEPTH / 2, frameMaterial);                 // dark frame under the glass
 
   // The glass front (this is what you click - each box has its own material so it can glow)
   const glass = new THREE.Mesh(
