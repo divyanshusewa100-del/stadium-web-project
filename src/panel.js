@@ -23,6 +23,41 @@ function money(amount) {
   return `${CURRENCY} ${amount.toLocaleString()}`;
 }
 
+// NEW: which gate to use - stand letter + tier number (e.g. "N3" = North, Upper)
+function gateFor(info) {
+  if (info.stand === 'VIP Box') return 'VIP';
+  const tierNumber = { Lower: 1, Middle: 2, Upper: 3 }[info.tier];
+  return info.stand[0] + tierNumber;
+}
+
+// NEW: the ticket card (preview picture is optional)
+function ticketHTML(info, seat, preview) {
+  const picture = preview
+    ? `<img class="ticket-view" src="${preview}" alt="View from Row ${seat.row}, Seat ${seat.seat}">`
+    : '';
+
+  return `
+    <div class="ticket">
+      ${picture}
+      <div class="ticket-main">
+        <div class="ticket-label">${info.stand} · ${info.tier} tier</div>
+        <div class="ticket-block">Block ${info.number}</div>
+
+        <div class="ticket-grid">
+          <div><div class="ticket-key">Row</div><div class="ticket-value">${seat.row}</div></div>
+          <div><div class="ticket-key">Seat</div><div class="ticket-value">${seat.seat}</div></div>
+          <div><div class="ticket-key">Gate</div><div class="ticket-value">${gateFor(info)}</div></div>
+        </div>
+
+        <div class="ticket-bottom">
+          <div class="ticket-price">${money(info.price)}</div>
+          <div class="barcode" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 // ---------- Create the side panel ----------
 export function createPanel() {
   const panel = document.createElement('aside');
@@ -80,22 +115,20 @@ export function createPanel() {
       render(`
         <div class="panel-step">Step 2 of 3</div>
         <div class="panel-heading">${info.stand}</div>
-        <div class="panel-sub">${info.tier} tier · Block ${info.number}</div>
+        <div class="panel-sub">${info.tier} tier · Block ${info.number} · Gate ${gateFor(info)}</div>
         <div class="panel-sub">● ${info.availableSeats} of ${info.totalSeats} seats left</div>
         <div class="panel-price">${money(info.price)}</div>
         <div class="panel-hint">Now tap a seat to choose it.</div>
       `);
     },
 
-    // An available seat is chosen
-    showSeat(info, seat, actions) {
+    // CHANGED: an available seat is chosen - show it as a ticket with a view preview
+    showSeat(info, seat, preview, actions) {
       render(
         `
-        <div class="panel-step">Step 3 of 3</div>
-        <div class="panel-heading">Row ${seat.row} · Seat ${seat.seat}</div>
-        <div class="panel-sub">${info.stand} · ${info.tier} tier · Block ${info.number}</div>
-        <div class="panel-price">${money(info.price)}</div>
-        <button class="panel-button secondary" data-action="view">👁 View from this seat</button>
+        <div class="panel-step">Step 3 of 3 · Your ticket</div>
+        ${ticketHTML(info, seat, preview)}
+        <button class="panel-button secondary" data-action="view">👁 Fly into this seat</button>
         <button class="panel-button" data-action="book">Book this seat</button>
       `,
         actions
@@ -118,9 +151,7 @@ export function createPanel() {
       render(
         `
         <div class="panel-step">Your view from</div>
-        <div class="panel-heading">Row ${seat.row} · Seat ${seat.seat}</div>
-        <div class="panel-sub">${info.stand} · ${info.tier} tier · Block ${info.number}</div>
-        <div class="panel-price">${money(info.price)}</div>
+        ${ticketHTML(info, seat, null)}
         <div class="panel-hint">Drag to look around. Would you book this view?</div>
         <button class="panel-button secondary" data-action="back">↩ Back to seat</button>
         <button class="panel-button" data-action="book">Book this seat</button>
@@ -130,12 +161,10 @@ export function createPanel() {
     },
 
     // The "Book" button was pressed
-    showBooked(info, seat) {
+    showBooked(info, seat, preview) {
       render(`
         <div class="panel-success">✓ Seat held for you</div>
-        <div class="panel-heading">Row ${seat.row} · Seat ${seat.seat}</div>
-        <div class="panel-sub">${info.stand} · ${info.tier} tier · Block ${info.number}</div>
-        <div class="panel-price">${money(info.price)}</div>
+        ${ticketHTML(info, seat, preview)}
         <div class="panel-hint">Checkout is coming soon (Version 2).</div>
       `);
     },

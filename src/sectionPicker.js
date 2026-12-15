@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { createPanel } from './panel.js'; // NEW: the side panel
+import { createPanel } from './panel.js';
+import { createViewPreview } from './viewPreview.js'; // NEW: takes the view photo
 
 const CURRENCY = 'NPR'; // used in the hover tooltip
 
@@ -24,7 +25,8 @@ const EYE_HEIGHT = 1.2;             // a sitting person's eyes are about 1.2 m a
 const LOOK_DISTANCE = 2;            // turn around a point 2 m in front (like turning your head)
 const PITCH_CENTRE = new THREE.Vector3(0, 0, 0);
 
-export function setupSectionPicker(camera, renderer, sections, controls) {
+// CHANGED: we now also receive the scene (needed to take the preview photo)
+export function setupSectionPicker(camera, renderer, sections, controls, scene) {
   const raycaster = new THREE.Raycaster(); // the invisible laser
   const mouse = new THREE.Vector2();       // mouse position for the laser
 
@@ -33,11 +35,14 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
   let selected = null;   // section that was clicked
   let chosenSeat = null; // the seat you picked: { mesh, index, originalColor }
 
-  // ---------- NEW: the side panel ----------
+  // ---------- The side panel ----------
   const panel = createPanel();
   panel.showStart();
 
-  // ---------- NEW: small tooltip that follows the mouse ----------
+  // ---------- NEW: the photo taker for view previews ----------
+  const capturePreview = createViewPreview(renderer, scene, camera);
+
+  // ---------- Small tooltip that follows the mouse ----------
   const tip = document.createElement('div');
   tip.id = 'hover-tip';
   tip.hidden = true;
@@ -107,17 +112,19 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
     flyTo(cameraSpot, centre);
   }
 
-  // Fly into a seat and look at the pitch
-  function flyToSeatView(seatMesh, index) {
-    const seatSpot = seatPositions(seatMesh)[index];
+  // NEW: where your eyes would be in a seat, and a point just in front of you
+  function seatEye(seatMesh, index) {
+    const eye = seatPositions(seatMesh)[index].clone();
+    eye.y += EYE_HEIGHT;
 
-    const eye = seatSpot.clone();
-    eye.y += EYE_HEIGHT; // where your eyes would be
-
-    // A point a little in front of you, in the direction of the pitch
     const direction = PITCH_CENTRE.clone().sub(eye).normalize();
     const lookPoint = eye.clone().add(direction.multiplyScalar(LOOK_DISTANCE));
+    return { eye, lookPoint };
+  }
 
+  // Fly into a seat and look at the pitch
+  function flyToSeatView(seatMesh, index) {
+    const { eye, lookPoint } = seatEye(seatMesh, index);
     controls.minDistance = SEAT_VIEW_MIN_DISTANCE; // allow the camera to get this close
     flyTo(eye, lookPoint, null); // null = keep the small zoom limit when we arrive
   }
@@ -184,19 +191,23 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
     if (section) section.material.emissive.copy(glowFor(section));
   }
 
-  // ---------- NEW: tell the panel about the chosen seat ----------
+  // ---------- CHANGED: show the chosen seat as a ticket with a view photo ----------
   function showChosenSeat(section, seatMesh, index) {
     const info = section.userData;
     const seat = seatMesh.userData.seats[index];
 
-    panel.showSeat(info, seat, {
-      view: () => showSeatView(section, seatMesh, index),
-      book: () => panel.showBooked(info, seat),
+    // Take the photo from this seat
+    const { eye } = seatEye(seatMesh, index);
+    const preview = capturePreview(eye, PITCH_CENTRE);
+
+    panel.showSeat(info, seat, preview, {
+      view: () => showSeatView(section, seatMesh, index, preview),
+      book: () => panel.showBooked(info, seat, preview),
     });
   }
 
-  // ---------- NEW: go into seat view and update the panel ----------
-  function showSeatView(section, seatMesh, index) {
+  // ---------- Go into seat view and update the panel ----------
+  function showSeatView(section, seatMesh, index, preview) {
     const info = section.userData;
     const seat = seatMesh.userData.seats[index];
 
@@ -207,7 +218,7 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
         flyToSection(section);
         showChosenSeat(section, seatMesh, index);
       },
-      book: () => panel.showBooked(info, seat),
+      book: () => panel.showBooked(info, seat, preview),
     });
   }
 
@@ -276,7 +287,7 @@ export function setupSectionPicker(camera, renderer, sections, controls) {
       paint(hovered);
     }
 
-    // NEW: show the tooltip next to the mouse
+    // Show the tooltip next to the mouse
     if (section) {
       const info = section.userData;
       tip.textContent = `${info.stand} · Block ${info.number} · ${CURRENCY} ${info.price.toLocaleString()}`;

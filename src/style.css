@@ -138,6 +138,90 @@ canvas {
   background: #e2e2e2;
 }
 
+/* ---------- NEW: Ticket card ---------- */
+.ticket {
+  margin-top: 8px;
+  border-radius: 12px;
+  overflow: hidden; /* keeps the picture inside the rounded corners */
+  background: #ffffff;
+  border: 1px solid #e5e5e5;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.ticket-view {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #dddddd; /* grey while the picture loads */
+}
+
+.ticket-main {
+  padding: 12px;
+}
+
+.ticket-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #888888;
+}
+
+.ticket-block {
+  font-size: 20px;
+  font-weight: 800;
+  margin-top: 2px;
+}
+
+.ticket-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr); /* three equal columns: Row, Seat, Gate */
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.ticket-key {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #888888;
+}
+
+.ticket-value {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.ticket-bottom {
+  display: flex;
+  justify-content: space-between; /* price on the left, barcode on the right */
+  align-items: center;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #cccccc; /* like the tear-off line on a real ticket */
+}
+
+.ticket-price {
+  font-size: 18px;
+  font-weight: 800;
+  color: #c0392b;
+}
+
+/* A pretend barcode made only with CSS stripes */
+.barcode {
+  width: 96px;
+  height: 32px;
+  background: repeating-linear-gradient(
+    90deg,
+    #111111 0 2px,
+    transparent 2px 3px,
+    #111111 3px 4px,
+    transparent 4px 7px,
+    #111111 7px 10px,
+    transparent 10px 12px
+  );
+}
+
 /* Colour legend at the bottom of the panel */
 .panel-legend {
   padding-top: 12px;
